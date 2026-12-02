@@ -1,0 +1,16 @@
+{
+  "name": "skillchain",
+  "version": "1.0.0",
+  "description": "Blockchain-based platform for issuing, holding and verifying skill credentials",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.22.0"
+  }
+}
