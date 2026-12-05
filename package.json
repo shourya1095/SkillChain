@@ -1,16 +1,25 @@
 {
   "name": "skillchain",
   "version": "1.0.0",
-  "description": "Blockchain-based platform for issuing, holding and verifying skill credentials",
+  "description": "Web3 freelancing platform: milestone escrow in USDC, juror-based dispute resolution, on-chain skill credentials and IPFS portfolios",
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
+    "coverage": "hardhat coverage",
     "node": "hardhat node",
-    "deploy:local": "hardhat run scripts/deploy.js --network localhost"
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "deploy:amoy": "hardhat run scripts/deploy.js --network amoy",
+    "verify:amoy": "hardhat run scripts/verify.js --network amoy",
+    "seed:local": "hardhat run scripts/seed-local.js --network localhost",
+    "vrf:local": "hardhat run scripts/fulfill-vrf.js --network localhost",
+    "export-abis": "hardhat run scripts/export-abis.js"
   },
   "license": "MIT",
   "devDependencies": {
+    "@chainlink/contracts": "1.4.0",
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@openzeppelin/contracts": "^5.6.1",
+    "dotenv": "^18.0.10",
     "hardhat": "^2.22.0"
   }
 }
