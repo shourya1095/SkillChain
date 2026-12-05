@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { usePathname } from "next/navigation";
-import { useAccount, useChains, useReadContract, useSwitchChain } from "wagmi";
+import { useAccount, useBalance, useChains, useReadContract, useSwitchChain } from "wagmi";
 import { abis, getDeployment, useDeployment } from "@/lib/contracts";
 import { fmtUsdc, toUsdc } from "@/lib/format";
 import { useTx } from "@/lib/useTx";
+import { FAUCET_URL } from "@/lib/preflight";
 import type { ReactNode } from "react";
 
 export function Nav() {
@@ -47,16 +48,24 @@ function TestUsdc() {
     args: [address!],
     query: { enabled: !!deployment && !!address },
   });
+  const gas = useBalance({ address, query: { enabled: !!address } });
   if (!isConnected || !deployment) return null;
+  const noGas = gas.data !== undefined && gas.data.value < 5_000_000_000_000_000n;
   return (
     <div className="row" style={{ gap: 8 }}>
+      {noGas && (
+        <a className="badge err" href={FAUCET_URL} target="_blank" rel="noreferrer" title="Transactions need a little POL for gas">
+          No {gas.data?.symbol} for gas: get some
+        </a>
+      )}
       <span className="muted" title={status?.text}>
         {fmtUsdc(bal.data)} USDC
       </span>
+      {status?.kind === "error" && <span className="badge err" title={status.text}>Faucet failed</span>}
       {deployment.usdcIsMock && (
         <button
           className="secondary small"
-          disabled={busy}
+          disabled={busy || noGas}
           title="Mint 1,000 free test USDC to your wallet"
           onClick={() => run([{ label: "Get test USDC", args: { address: deployment.USDC, abi: abis.usdc, functionName: "faucet", args: [address!, toUsdc("1000")] } }], "Got 1,000 test USDC.")}
         >

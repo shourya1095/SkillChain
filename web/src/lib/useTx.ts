@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
 import { useConfig } from "wagmi";
-import { waitForTransactionReceipt, writeContract } from "wagmi/actions";
+import { getAccount, waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { useQueryClient } from "@tanstack/react-query";
 import { errMsg } from "./format";
+import { preflight, WALLET_HINT, withSlowHint } from "./preflight";
 
 type WriteArgs = Parameters<typeof writeContract>[1];
 
@@ -20,10 +21,15 @@ export function useTx() {
   async function run(steps: { label: string; args: WriteArgs | (() => Promise<WriteArgs>) }[], done = "Done") {
     setBusy(true);
     try {
+      const { address } = getAccount(config);
+      if (!address) throw new Error("Connect your wallet first.");
+      await preflight(config, address);
       for (const step of steps) {
         setStatus({ kind: "info", text: `${step.label}: confirm in your wallet…` });
         const args = typeof step.args === "function" ? await step.args() : step.args;
-        const hash = await writeContract(config, args);
+        const hash = await withSlowHint(writeContract(config, args), () =>
+          setStatus({ kind: "info", text: `${step.label}: still waiting for your wallet. ${WALLET_HINT}` })
+        );
         setStatus({ kind: "info", text: `${step.label}: waiting for the transaction…` });
         const receipt = await waitForTransactionReceipt(config, { hash });
         if (receipt.status !== "success") throw new Error(`${step.label} reverted`);

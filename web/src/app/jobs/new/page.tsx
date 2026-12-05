@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { abis, useDeployment } from "@/lib/contracts";
 import { errMsg, fmtUsdc, toUsdc } from "@/lib/format";
 import { uploadJson } from "@/lib/ipfs";
+import { preflight, WALLET_HINT, withSlowHint } from "@/lib/preflight";
 import { Card, Notice, RequireDeployment } from "@/components/ui";
 
 type Row = { title: string; amount: string; due: string };
@@ -42,8 +43,15 @@ function NewJobForm() {
     if (!isAddress(freelancer)) return setStatus({ kind: "error", text: "Enter the freelancer's wallet address." });
     if (!title.trim()) return setStatus({ kind: "error", text: "Give the job a title." });
     if (rows.some((r) => !(Number(r.amount) > 0) || !r.due)) return setStatus({ kind: "error", text: "Every milestone needs an amount and a due date." });
+    if (freelancer.toLowerCase() === address?.toLowerCase()) return setStatus({ kind: "error", text: "The freelancer must be a different wallet from yours." });
+    if (balance.data !== undefined && balance.data < total)
+      return setStatus({
+        kind: "error",
+        text: `You have ${fmtUsdc(balance.data)} USDC but the job locks ${fmtUsdc(total)} USDC.${d.usdcIsMock ? " Click “+1,000 test USDC” at the top first." : ""}`,
+      });
     setBusy(true);
     try {
+      await preflight(config, address!);
       setStatus({ kind: "info", text: "Saving the job description to IPFS…" });
       const metadataURI = await uploadJson(
         `job-${title}`,
@@ -61,16 +69,21 @@ function NewJobForm() {
       const allowance = await readContract(config, { address: d.USDC, abi: abis.usdc, functionName: "allowance", args: [address!, d.SkillEscrow] });
       if (allowance < total) {
         setStatus({ kind: "info", text: "Approve USDC: confirm in your wallet…" });
-        const h = await writeContract(config, { address: d.USDC, abi: abis.usdc, functionName: "approve", args: [d.SkillEscrow, total] });
+        const h = await withSlowHint(writeContract(config, { address: d.USDC, abi: abis.usdc, functionName: "approve", args: [d.SkillEscrow, total] }), () =>
+          setStatus({ kind: "info", text: `Approve USDC: still waiting for your wallet. ${WALLET_HINT}` })
+        );
         await waitForTransactionReceipt(config, { hash: h });
       }
       setStatus({ kind: "info", text: "Fund the job: confirm in your wallet…" });
-      const hash = await writeContract(config, {
-        address: d.SkillEscrow,
-        abi: abis.escrow,
-        functionName: "createJob",
-        args: [freelancer as Address, d.USDC, amounts, deadlines, BigInt(Math.round(Number(reviewDays) * 86400)), metadataURI],
-      });
+      const hash = await withSlowHint(
+        writeContract(config, {
+          address: d.SkillEscrow,
+          abi: abis.escrow,
+          functionName: "createJob",
+          args: [freelancer as Address, d.USDC, amounts, deadlines, BigInt(Math.round(Number(reviewDays) * 86400)), metadataURI],
+        }),
+        () => setStatus({ kind: "info", text: `Fund the job: still waiting for your wallet. ${WALLET_HINT}` })
+      );
       const receipt = await waitForTransactionReceipt(config, { hash });
       const [ev] = parseEventLogs({ abi: abis.escrow, eventName: "JobCreated", logs: receipt.logs });
       await qc.invalidateQueries();
@@ -154,7 +167,7 @@ function NewJobForm() {
             {fee.data !== undefined && ` · platform fee ${Number(fee.data) / 100}% of each payout, paid by the freelancer`}
           </div>
           <button type="submit" disabled={busy}>
-            {busy ? "Working…" : "Fund and post job"}
+            {busy ? "Working…" : balance.data !== undefined && balance.data < total ? "Not enough USDC" : "Fund and post job"}
           </button>
         </div>
         {status && <Notice kind={status.kind}>{status.text}</Notice>}
