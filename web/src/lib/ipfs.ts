@@ -27,15 +27,25 @@ export async function uploadFile(file: File): Promise<string> {
   return (await post("/api/ipfs/file", { method: "POST", body })).uri;
 }
 
-/** Pins JSON to IPFS and returns ipfs://CID. */
+/**
+ * Pins JSON to IPFS and returns ipfs://CID. If the site has no Pinata key yet, falls back to an inline
+ * data: URI so job descriptions and portfolios still work on a test deployment (no images, though).
+ */
 export async function uploadJson(name: string, data: unknown): Promise<string> {
-  return (
-    await post("/api/ipfs/json", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, data }),
-    })
-  ).uri;
+  try {
+    return (
+      await post("/api/ipfs/json", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name, data }),
+      })
+    ).uri;
+  } catch (e) {
+    if ((e as { code?: string }).code === "NO_PINATA") {
+      return "data:application/json;base64," + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+    }
+    throw e;
+  }
 }
 
 export async function fetchJson<T>(uri: string | undefined | null): Promise<T | null> {

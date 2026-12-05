@@ -100,8 +100,22 @@ function DisputeView({ id }: { id: bigint }) {
       <Card title="Voting">
         {x.status === 1 && (
           <>
-            <p className="muted">Waiting for Chainlink VRF to draw {x.jurorCount} jurors.</p>
-            {chainId === 31337 && <Notice>Local chain: run <code>npm run vrf:local</code> in the repo to deliver randomness.</Notice>}
+            <p className="muted">
+              Waiting for {d.vrfTestMode ? "randomness" : "Chainlink VRF"} to draw {x.jurorCount} jurors.
+            </p>
+            {d.vrfTestMode && x.requestId !== 0n && (
+              <>
+                <Notice>
+                  This test deployment uses test-mode randomness instead of Chainlink VRF, so anyone can trigger the draw.
+                </Notice>
+                <button
+                  disabled={busy}
+                  onClick={() => run([{ label: "Draw jurors", args: { address: d.VRFCoordinator, abi: abis.testVrf, functionName: "fulfill", args: [x.requestId] } }], "Jurors drawn.")}
+                >
+                  Draw jurors
+                </button>
+              </>
+            )}
             {x.requestId === 0n && (
               <button disabled={busy} onClick={() => run([{ label: "Redraw", args: { address: d.DisputeResolver, abi: abis.resolver, functionName: "redraw", args: [id] } }], "New draw requested.")}>
                 Not enough jurors last time: request a new draw

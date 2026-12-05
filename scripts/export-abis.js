@@ -5,7 +5,7 @@ const path = require("path");
 
 async function main() {
   await hre.run("compile");
-  const names = ["SkillChain", "ProfileRegistry", "SkillEscrow", "DisputeResolver", "MockUSDC"];
+  const names = ["SkillChain", "ProfileRegistry", "SkillEscrow", "DisputeResolver", "MockUSDC", "TestnetVRFCoordinator"];
   const dir = path.join(__dirname, "..", "web", "src", "contracts");
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
