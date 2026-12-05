@@ -1,7 +1,7 @@
 import { useChainId } from "wagmi";
 import type { Address } from "viem";
 import deployments from "@/contracts/deployments.json";
-import { DisputeResolverAbi, MockUSDCAbi, ProfileRegistryAbi, SkillChainAbi, SkillEscrowAbi } from "@/contracts/abis";
+import { DisputeResolverAbi, MockUSDCAbi, ProfileRegistryAbi, SkillChainAbi, SkillEscrowAbi, TestnetVRFCoordinatorAbi } from "@/contracts/abis";
 
 export type Deployment = {
   SkillChain: Address;
@@ -11,6 +11,8 @@ export type Deployment = {
   USDC: Address;
   VRFCoordinator: Address;
   usdcIsMock: boolean;
+  /** Juror draws use TestnetVRFCoordinator (anyone can trigger them) instead of Chainlink VRF. */
+  vrfTestMode?: boolean;
 };
 
 export const abis = {
@@ -19,6 +21,7 @@ export const abis = {
   escrow: SkillEscrowAbi,
   resolver: DisputeResolverAbi,
   usdc: MockUSDCAbi,
+  testVrf: TestnetVRFCoordinatorAbi,
 };
 
 export function getDeployment(chainId: number): Deployment | undefined {

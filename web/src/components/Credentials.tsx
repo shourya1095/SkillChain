@@ -18,29 +18,18 @@ export function CredentialList({ holder, onRevoke, revoker }: { holder: Address;
       { address: d.SkillChain, abi: abis.skillChain, functionName: "verifyCredential", args: [id] } as const,
     ]),
   });
-  if (!list.length) return <p className="muted">No credentials yet.</p>;
+  if (!list.length) return <p className="muted" style={{ margin: 0 }}>No credentials yet.</p>;
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>Skill</th>
-          <th>Issuer</th>
-          <th>Issued</th>
-          <th>Status</th>
-          {onRevoke && <th />}
-        </tr>
-      </thead>
-      <tbody>
-        {list.map((id, i) => {
-          const c = creds.data?.[i * 2]?.result as
-            | { issuer: Address; skill: string; metadataURI: string; issuedAt: bigint; revoked: boolean }
-            | undefined;
-          const valid = creds.data?.[i * 2 + 1]?.result as boolean | undefined;
-          return (
-            <tr key={String(id)}>
-              <td>{String(id)}</td>
-              <td>
+    <div className="creds">
+      {list.map((id, i) => {
+        const c = creds.data?.[i * 2]?.result as
+          | { issuer: Address; skill: string; metadataURI: string; issuedAt: bigint; revoked: boolean }
+          | undefined;
+        const valid = creds.data?.[i * 2 + 1]?.result as boolean | undefined;
+        return (
+          <div key={String(id)} className="cred">
+            <div style={{ minWidth: 0 }}>
+              <div className="cred-skill">
                 {c?.metadataURI ? (
                   <a href={ipfsUrl(c.metadataURI)} target="_blank" rel="noreferrer">
                     {c.skill}
@@ -48,23 +37,22 @@ export function CredentialList({ holder, onRevoke, revoker }: { holder: Address;
                 ) : (
                   c?.skill
                 )}
-              </td>
-              <td className="mono">{short(c?.issuer)}</td>
-              <td>{fmtTime(c?.issuedAt)}</td>
-              <td>{valid === undefined ? "" : valid ? <Badge tone="ok">Verified</Badge> : <Badge tone="err">{c?.revoked ? "Revoked" : "Issuer removed"}</Badge>}</td>
-              {onRevoke && (
-                <td>
-                  {c && !c.revoked && revoker && c.issuer.toLowerCase() === revoker.toLowerCase() && (
-                    <button className="secondary small" onClick={() => onRevoke(id)}>
-                      Revoke
-                    </button>
-                  )}
-                </td>
+              </div>
+              <div className="faint">
+                Issued {fmtTime(c?.issuedAt)} by <span className="mono">{short(c?.issuer)}</span>
+              </div>
+            </div>
+            <div className="row" style={{ gap: 8 }}>
+              {valid === undefined ? null : valid ? <Badge tone="paid">Verified</Badge> : <Badge tone="err">{c?.revoked ? "Revoked" : "Issuer removed"}</Badge>}
+              {onRevoke && c && !c.revoked && revoker && c.issuer.toLowerCase() === revoker.toLowerCase() && (
+                <button className="secondary small" onClick={() => onRevoke(id)}>
+                  Revoke
+                </button>
               )}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }

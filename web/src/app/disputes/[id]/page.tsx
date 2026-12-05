@@ -9,6 +9,7 @@ import { fmtTime, fmtUsdc, sameAddr, short } from "@/lib/format";
 import { ipfsUrl } from "@/lib/ipfs";
 import { useTx } from "@/lib/useTx";
 import { Badge, Card, Notice, RequireDeployment, Status } from "@/components/ui";
+import { useJobMeta } from "@/components/JobTitle";
 
 type Saved = { vote: number; salt: `0x${string}` };
 const voteLabel = ["–", "Client", "Freelancer"];
@@ -50,6 +51,9 @@ function DisputeView({ id }: { id: bigint }) {
   const revealOpen = voting && (now > Number(x.commitDeadline) || x.commits === x.jurorCount) && now <= Number(x.revealDeadline);
   const canFinalize = voting && (now > Number(x.revealDeadline) || x.reveals === x.jurorCount);
   const milestone = ms.data?.[Number(x.milestoneIndex)];
+  // Phase of the dispute, for the stepper: 1 draw, 2 commit, 3 reveal, 4 settle, 5 settled.
+  const phase = x.status === 1 ? 1 : x.status === 3 ? 5 : canFinalize ? 4 : revealOpen ? 3 : 2;
+  const ph = (n: number) => (phase > n ? "done" : phase === n ? "active" : "");
 
   function commit(vote: number) {
     const salt = toHex(crypto.getRandomValues(new Uint8Array(32)));
@@ -63,35 +67,51 @@ function DisputeView({ id }: { id: bigint }) {
 
   return (
     <>
-      <div className="spread">
-        <h1>Dispute #{String(id)}</h1>
-        <Badge tone={x.status === 3 ? "ok" : voting ? "warn" : "accent"}>{DisputeStatus[x.status]}</Badge>
+      <div className="page-head">
+        <Link href="/disputes" className="faint">Jury</Link>
+        <div className="spread" style={{ marginTop: 6 }}>
+          <h1>Dispute #{String(id)}</h1>
+          <Badge tone={x.status === 3 ? "paid" : "disputed"}>{DisputeStatus[x.status]}</Badge>
+        </div>
+        <p className="lead">
+          {fmtUsdc(x.amount)} USDC on <Link href={`/jobs/${x.jobId}`}><CaseTitle jobId={x.jobId} index={Number(x.milestoneIndex)} /></Link>, opened by{" "}
+          {sameAddr(x.opener, x.client) ? "the client" : "the freelancer"}.
+        </p>
       </div>
-      <p className="lead">
-        <Link href={`/jobs/${x.jobId}`}>
-          Job #{String(x.jobId)}, milestone {Number(x.milestoneIndex) + 1}
-        </Link>{" "}
-        · {fmtUsdc(x.amount)} USDC · opened by {sameAddr(x.opener, x.client) ? "the client" : "the freelancer"}
-      </p>
+
+      <div className="panel" style={{ marginBottom: 20 }}>
+        <ol className="steps phases">
+          <li className={ph(1)}>Draw {x.jurorCount} jurors</li>
+          <li className={ph(2)}>
+            Commit hidden votes
+            {x.status >= 2 && <span className="faint">Until {fmtTime(x.commitDeadline)}</span>}
+          </li>
+          <li className={ph(3)}>
+            Reveal votes
+            {x.status >= 2 && <span className="faint">Until {fmtTime(x.revealDeadline)}</span>}
+          </li>
+          <li className={ph(4)}>Settle and pay out</li>
+        </ol>
+      </div>
 
       <Card title="The case">
-        <div className="grid">
-          <div>
-            <div className="muted">Client</div>
+        <div className="parties">
+          <div className="party">
+            <div className="faint">Client</div>
             <Link className="mono" href={`/profile/${x.client}`}>{short(x.client)}</Link>
           </div>
-          <div>
-            <div className="muted">Freelancer</div>
+          <div className="party">
+            <div className="faint">Freelancer</div>
             <Link className="mono" href={`/profile/${x.freelancer}`}>{short(x.freelancer)}</Link>
           </div>
-          <div>
-            <div className="muted">Delivered work</div>
+          <div className="party">
+            <div className="faint">Delivered work</div>
             {milestone?.deliverableURI ? (
-              <a className="mono" href={ipfsUrl(milestone.deliverableURI)} target="_blank" rel="noreferrer">
-                {milestone.deliverableURI}
+              <a href={ipfsUrl(milestone.deliverableURI)} target="_blank" rel="noreferrer">
+                Open the delivery
               </a>
             ) : (
-              "–"
+              "Nothing delivered"
             )}
           </div>
         </div>
@@ -100,8 +120,22 @@ function DisputeView({ id }: { id: bigint }) {
       <Card title="Voting">
         {x.status === 1 && (
           <>
-            <p className="muted">Waiting for Chainlink VRF to draw {x.jurorCount} jurors.</p>
-            {chainId === 31337 && <Notice>Local chain: run <code>npm run vrf:local</code> in the repo to deliver randomness.</Notice>}
+            <p className="muted">
+              Waiting for {d.vrfTestMode ? "randomness" : "Chainlink VRF"} to draw {x.jurorCount} jurors.
+            </p>
+            {d.vrfTestMode && x.requestId !== 0n && (
+              <>
+                <Notice>
+                  This test deployment uses test-mode randomness instead of Chainlink VRF, so anyone can trigger the draw.
+                </Notice>
+                <button
+                  disabled={busy}
+                  onClick={() => run([{ label: "Draw jurors", args: { address: d.VRFCoordinator, abi: abis.testVrf, functionName: "fulfill", args: [x.requestId] } }], "Jurors drawn.")}
+                >
+                  Draw jurors
+                </button>
+              </>
+            )}
             {x.requestId === 0n && (
               <button disabled={busy} onClick={() => run([{ label: "Redraw", args: { address: d.DisputeResolver, abi: abis.resolver, functionName: "redraw", args: [id] } }], "New draw requested.")}>
                 Not enough jurors last time: request a new draw
@@ -112,7 +146,7 @@ function DisputeView({ id }: { id: bigint }) {
         {x.status >= 2 && (
           <>
             <p className="muted">
-              Commit until {fmtTime(x.commitDeadline)} · reveal until {fmtTime(x.revealDeadline)} · {x.commits}/{x.jurorCount} committed · {x.reveals}/{x.jurorCount} revealed
+              {x.commits} of {x.jurorCount} jurors have committed, and {x.reveals} have revealed.
             </p>
             <table>
               <thead>
@@ -176,14 +210,24 @@ function DisputeView({ id }: { id: bigint }) {
   );
 }
 
+/** "Job title, milestone N" for the dispute header. */
+function CaseTitle({ jobId, index }: { jobId: bigint; index: number }) {
+  const { deployment } = useDeployment();
+  const job = useReadContract({ address: deployment!.SkillEscrow, abi: abis.escrow, functionName: "getJob", args: [jobId] });
+  const meta = useJobMeta(job.data?.metadataURI);
+  const title = meta.data?.title || `Job #${jobId}`;
+  const msTitle = (meta.data as { milestones?: { title?: string }[] } | undefined)?.milestones?.[index]?.title;
+  return <>{title}, {msTitle ? `“${msTitle}”` : `milestone ${index + 1}`}</>;
+}
+
 function JurorRow({ id, juror, resolver, you }: { id: bigint; juror: `0x${string}`; resolver: `0x${string}`; you: boolean }) {
   const s = useReadContract({ address: resolver, abi: abis.resolver, functionName: "jurorStates", args: [id, juror] });
   const [commitment, vote] = s.data || [undefined, 0];
   const committed = !!commitment && /[1-9a-f]/.test(commitment.slice(2));
   return (
     <tr>
-      <td className="mono">
-        <Link href={`/profile/${juror}`}>{short(juror)}</Link> {you && <Badge tone="accent">you</Badge>}
+      <td>
+        <Link className="mono" href={`/profile/${juror}`}>{short(juror)}</Link> {you && <Badge tone="locked">You</Badge>}
       </td>
       <td>{vote ? voteLabel[vote] : committed ? "Committed (hidden)" : "Not yet"}</td>
     </tr>

@@ -1,8 +1,9 @@
 /**
  * Deploys the whole SkillChain platform and wires it together.
  *
- *   npx hardhat run scripts/deploy.js --network localhost   # deploys mock USDC + mock Chainlink VRF too
- *   npx hardhat run scripts/deploy.js --network amoy        # uses real Chainlink VRF; see .env.example
+ *   npx hardhat run scripts/deploy.js --network localhost   # deploys mock USDC + test-mode VRF too
+ *   npx hardhat run scripts/deploy.js --network amoy        # Chainlink VRF if VRF_SUBSCRIPTION_ID is set,
+ *                                                           # otherwise test-mode randomness; see .env.example
  *
  * Writes deployments/<network>.json and copies addresses + ABIs into web/src/contracts/ for the frontend.
  */
@@ -53,21 +54,20 @@ async function main() {
   const decimals = Number(await usdc.decimals());
   const units = (n) => ethers.parseUnits(String(n), decimals);
 
-  // Chainlink VRF
-  let vrfCoordinator, keyHash, subId, vrfMock;
-  if (isLocal) {
-    vrfMock = await deploy("VRFCoordinatorV2_5Mock", [ethers.parseEther("0.1"), 1_000_000_000n, 4_000_000_000_000_000n]);
-    const rc = await (await vrfMock.createSubscription()).wait();
-    subId = rc.logs.map((l) => vrfMock.interface.parseLog(l)).find((l) => l && l.name === "SubscriptionCreated").args.subId;
-    await (await vrfMock.fundSubscription(subId, ethers.parseEther("1000"))).wait();
-    vrfCoordinator = await vrfMock.getAddress();
+  // Randomness for juror draws. With VRF_SUBSCRIPTION_ID set we use Chainlink VRF v2.5; otherwise
+  // (and always on a local chain) a test-only coordinator that anyone can trigger.
+  let vrfCoordinator, keyHash, subId;
+  const vrfTestMode = isLocal || !env("VRF_SUBSCRIPTION_ID");
+  if (vrfTestMode) {
+    const testVrf = await deploy("TestnetVRFCoordinator");
+    vrfCoordinator = await testVrf.getAddress();
     keyHash = ethers.ZeroHash;
+    subId = 0n;
+    if (!isLocal) console.log("  (test-mode randomness: set VRF_SUBSCRIPTION_ID to use Chainlink VRF)");
   } else {
     vrfCoordinator = env("VRF_COORDINATOR", AMOY.vrfCoordinator);
     keyHash = env("VRF_KEY_HASH", AMOY.keyHash);
-    subId = env("VRF_SUBSCRIPTION_ID");
-    if (!subId) throw new Error("Set VRF_SUBSCRIPTION_ID (create one at https://vrf.chain.link)");
-    subId = BigInt(subId);
+    subId = BigInt(env("VRF_SUBSCRIPTION_ID"));
   }
 
   const skillChain = await deploy("SkillChain");
@@ -78,8 +78,9 @@ async function main() {
     arbitrationFee: units(env("ARBITRATION_FEE", "20")),
     largeDisputeThreshold: units(env("LARGE_DISPUTE_THRESHOLD", "1000")),
     slashBps: Number(env("JUROR_SLASH_BPS", "2000")),
-    commitDuration: Number(env("COMMIT_DURATION", isLocal ? String(10 * 60) : String(2 * DAY))),
-    revealDuration: Number(env("REVEAL_DURATION", isLocal ? String(10 * 60) : String(DAY))),
+    // Short windows in test mode so a whole dispute can be tried in one sitting.
+    commitDuration: Number(env("COMMIT_DURATION", vrfTestMode ? String(15 * 60) : String(2 * DAY))),
+    revealDuration: Number(env("REVEAL_DURATION", vrfTestMode ? String(15 * 60) : String(DAY))),
   };
   const resolver = await deploy("DisputeResolver", [vrfCoordinator, usdcAddress, treasury, params, subId, keyHash]);
 
@@ -87,7 +88,6 @@ async function main() {
   await (await resolver.setEscrow(await escrow.getAddress())).wait();
   await (await escrow.setDisputeResolver(await resolver.getAddress())).wait();
   await (await escrow.setAllowedToken(usdcAddress, true)).wait();
-  if (vrfMock) await (await vrfMock.addConsumer(subId, await resolver.getAddress())).wait();
 
   // Hand admin rights to ADMIN_ADDRESS (e.g. a Safe) if it differs from the deployer.
   if (admin.toLowerCase() !== deployer.address.toLowerCase()) {
@@ -114,6 +114,7 @@ async function main() {
       VRFCoordinator: vrfCoordinator,
     },
     usdcIsMock: !env("USDC_ADDRESS"),
+    vrfTestMode,
     vrfSubscriptionId: subId.toString(),
   };
 
@@ -123,7 +124,7 @@ async function main() {
 
   if (network.name !== "hardhat") exportToFrontend(chainId, out);
 
-  if (!isLocal) {
+  if (!vrfTestMode) {
     console.log(`\nNext: add ${out.contracts.DisputeResolver} as a consumer of VRF subscription ${subId} at https://vrf.chain.link`);
     console.log("Verify with: npx hardhat run scripts/verify.js --network " + network.name);
   }
@@ -136,10 +137,10 @@ function exportToFrontend(chainId, out) {
   fs.mkdirSync(webDir, { recursive: true });
   const file = path.join(webDir, "deployments.json");
   const all = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
-  all[chainId] = { ...out.contracts, usdcIsMock: out.usdcIsMock };
+  all[chainId] = { ...out.contracts, usdcIsMock: out.usdcIsMock, vrfTestMode: out.vrfTestMode };
   fs.writeFileSync(file, JSON.stringify(all, null, 2) + "\n");
 
-  const names = ["SkillChain", "ProfileRegistry", "SkillEscrow", "DisputeResolver", "MockUSDC"];
+  const names = ["SkillChain", "ProfileRegistry", "SkillEscrow", "DisputeResolver", "MockUSDC", "TestnetVRFCoordinator"];
   const abis = {};
   for (const n of names) abis[n] = hre.artifacts.readArtifactSync(n).abi;
   fs.writeFileSync(

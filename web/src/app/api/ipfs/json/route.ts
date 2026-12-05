@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 /** Pins a JSON document (portfolio, job description) to IPFS through Pinata. */
 export async function POST(req: Request) {
-  if (!uploadsConfigured()) return NextResponse.json({ error: "IPFS uploads are not configured (PINATA_JWT)", code: "NO_PINATA" }, { status: 503 });
+  if (!uploadsConfigured()) return NextResponse.json({ error: "File uploads to IPFS aren't set up on this site yet (it needs a Pinata key). Paste a link instead.", code: "NO_PINATA" }, { status: 503 });
   if (rateLimited(req)) return NextResponse.json({ error: "Too many uploads, try again in a minute" }, { status: 429 });
   const body = (await req.json().catch(() => null)) as { name?: string; data?: unknown } | null;
   if (!body || body.data === undefined) return NextResponse.json({ error: "Missing data" }, { status: 400 });
