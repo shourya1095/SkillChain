@@ -2,5 +2,12 @@ node_modules/
 artifacts/
 cache/
 coverage/
+coverage.json
 .env
 .DS_Store
+web/.env.local
+web/.next/
+web/.local-ipfs/
+web/node_modules/
+deployments/localhost.json
+web/tsconfig.tsbuildinfo
