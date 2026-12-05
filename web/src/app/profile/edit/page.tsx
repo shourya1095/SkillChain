@@ -1,0 +1,168 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAccount, useReadContract } from "wagmi";
+import { abis, useDeployment } from "@/lib/contracts";
+import { fetchJson, ipfsUrl, uploadFile, uploadJson, type Portfolio } from "@/lib/ipfs";
+import { useTx } from "@/lib/useTx";
+import { Card, Notice, RequireDeployment, Status } from "@/components/ui";
+
+type Project = Portfolio["projects"][number];
+
+function ImageInput({ value, onChange, label }: { value?: string; onChange: (uri: string) => void; label: string }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  return (
+    <div className="stack">
+      <div className="row">
+        {value && <img src={ipfsUrl(value)} alt="" style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 8 }} />}
+        <label className="btn secondary" style={{ flexDirection: "row", color: "var(--text)" }}>
+          {busy ? "Uploading…" : label}
+          <input
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              setBusy(true);
+              setErr("");
+              try {
+                onChange(await uploadFile(f));
+              } catch (x) {
+                setErr((x as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        </label>
+      </div>
+      {err && <Notice kind="error">{err}</Notice>}
+    </div>
+  );
+}
+
+function Editor() {
+  const router = useRouter();
+  const { address } = useAccount();
+  const { deployment } = useDeployment();
+  const d = deployment!;
+  const { run, busy, status, setStatus } = useTx();
+  const cid = useReadContract({ address: d.ProfileRegistry, abi: abis.profiles, functionName: "portfolioOf", args: [address!] });
+  const [pf, setPf] = useState<Portfolio>({ version: 1, name: "", headline: "", bio: "", skills: [], links: {}, projects: [], updatedAt: "" });
+  const [skills, setSkills] = useState("");
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (loaded || cid.isLoading) return;
+    (async () => {
+      const existing = cid.data ? await fetchJson<Portfolio>(cid.data) : null;
+      if (existing) {
+        setPf({ ...existing, links: existing.links || {}, projects: existing.projects || [], skills: existing.skills || [] });
+        setSkills((existing.skills || []).join(", "));
+      }
+      setLoaded(true);
+    })();
+  }, [cid.data, cid.isLoading, loaded]);
+
+  const set = (patch: Partial<Portfolio>) => setPf({ ...pf, ...patch });
+  const setProject = (i: number, patch: Partial<Project>) => set({ projects: pf.projects.map((p, j) => (i === j ? { ...p, ...patch } : p)) });
+
+  async function publish() {
+    if (!pf.name.trim()) return setStatus({ kind: "error", text: "Add your name." });
+    const doc: Portfolio = {
+      ...pf,
+      version: 1,
+      skills: skills.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 30),
+      projects: pf.projects.filter((p) => p.title.trim()),
+      updatedAt: new Date().toISOString(),
+    };
+    const ok = await run(
+      [
+        {
+          label: "Upload portfolio to IPFS and save its address on-chain",
+          args: async () => {
+            setStatus({ kind: "info", text: "Uploading your portfolio to IPFS…" });
+            const uri = await uploadJson(`portfolio-${address}`, doc);
+            return { address: d.ProfileRegistry, abi: abis.profiles, functionName: "setPortfolio", args: [uri] } as const;
+          },
+        },
+      ],
+      "Portfolio published."
+    );
+    if (ok) router.push(`/profile/${address}`);
+  }
+
+  if (!loaded) return <p className="muted">Loading your current portfolio…</p>;
+  return (
+    <>
+      <Card title="About you">
+        <div className="stack">
+          <ImageInput value={pf.avatar} onChange={(avatar) => set({ avatar })} label={pf.avatar ? "Change photo" : "Upload photo"} />
+          <label>
+            Name
+            <input value={pf.name} onChange={(e) => set({ name: e.target.value })} />
+          </label>
+          <label>
+            Headline
+            <input value={pf.headline} onChange={(e) => set({ headline: e.target.value })} placeholder="Full-stack developer, 5 years in fintech" />
+          </label>
+          <label>
+            Bio
+            <textarea value={pf.bio} onChange={(e) => set({ bio: e.target.value })} />
+          </label>
+          <label>
+            Skills (comma separated)
+            <input value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="Solidity, React, Node.js" />
+          </label>
+          <div className="grid">
+            {(["website", "github", "linkedin"] as const).map((k) => (
+              <label key={k}>
+                {k[0].toUpperCase() + k.slice(1)}
+                <input value={pf.links[k] || ""} onChange={(e) => set({ links: { ...pf.links, [k]: e.target.value } })} placeholder="https://" />
+              </label>
+            ))}
+          </div>
+        </div>
+      </Card>
+      <Card title="Projects" actions={<button className="secondary small" onClick={() => set({ projects: [...pf.projects, { title: "" }] })}>Add project</button>}>
+        {pf.projects.length === 0 && <p className="muted">Show off past work. Images are stored on IPFS.</p>}
+        {pf.projects.map((p, i) => (
+          <div key={i} className="card" style={{ background: "var(--panel-2)" }}>
+            <div className="stack">
+              <div className="row">
+                <input style={{ flex: 1 }} placeholder="Project title" value={p.title} onChange={(e) => setProject(i, { title: e.target.value })} />
+                <button className="secondary small" onClick={() => set({ projects: pf.projects.filter((_, j) => j !== i) })}>
+                  Remove
+                </button>
+              </div>
+              <textarea placeholder="What you built and how" value={p.description || ""} onChange={(e) => setProject(i, { description: e.target.value })} />
+              <input placeholder="Link (https://…)" value={p.url || ""} onChange={(e) => setProject(i, { url: e.target.value })} />
+              <ImageInput value={p.image} onChange={(image) => setProject(i, { image })} label={p.image ? "Change image" : "Add image"} />
+            </div>
+          </div>
+        ))}
+      </Card>
+      <div className="row">
+        <button disabled={busy} onClick={publish}>
+          {busy ? "Publishing…" : "Publish portfolio"}
+        </button>
+        <span className="muted">Publishing uploads a new version to IPFS and points your address at it in one transaction.</span>
+      </div>
+      <Status status={status} />
+    </>
+  );
+}
+
+export default function EditProfilePage() {
+  return (
+    <>
+      <h1>Your portfolio</h1>
+      <p className="lead">Stored on IPFS, linked to your wallet on-chain, so nobody can change it but you.</p>
+      <RequireDeployment>
+        <Editor />
+      </RequireDeployment>
+    </>
+  );
+}
