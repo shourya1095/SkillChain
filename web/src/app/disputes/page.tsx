@@ -5,7 +5,7 @@ import { useAccount, useReadContract, useReadContracts } from "wagmi";
 import { abis, DisputeStatus, useDeployment } from "@/lib/contracts";
 import { fmtTime, fmtUsdc, toUsdc } from "@/lib/format";
 import { useTx } from "@/lib/useTx";
-import { Badge, Card, RequireDeployment, Status } from "@/components/ui";
+import { Badge, Card, PageHead, RequireDeployment, Status } from "@/components/ui";
 
 function JurorPanel() {
   const { address } = useAccount();
@@ -22,57 +22,78 @@ function JurorPanel() {
   const [stake, locked] = juror.data || [0n, 0n];
   const value = toUsdc(amount || "0");
 
+  const free = stake - locked;
+  const eligible = free >= (minStake.data ?? 1n);
+
   return (
-    <Card title="Your juror stake" actions={<Badge tone={stake - locked >= (minStake.data ?? 1n) ? "ok" : "warn"}>{stake - locked >= (minStake.data ?? 1n) ? "Eligible for selection" : "Not eligible yet"}</Badge>}>
-      <div className="grid">
-        <div>
-          <div className="muted">Staked</div>
-          <strong>{fmtUsdc(stake)} USDC</strong>
+    <section className="split" style={{ marginTop: 0 }}>
+      <div>
+        <div className="stats">
+          <div className="stat">
+            <div className="faint">Your stake</div>
+            <strong>{fmtUsdc(stake)}</strong> <span className="faint">USDC</span>
+          </div>
+          <div className="stat">
+            <div className="faint">Locked in disputes</div>
+            <strong>{fmtUsdc(locked)}</strong> <span className="faint">USDC</span>
+          </div>
+          <div className="stat">
+            <div className="faint">Jurors in the pool</div>
+            <strong>{String(pool.data ?? "–")}</strong>
+          </div>
         </div>
-        <div>
-          <div className="muted">Locked in disputes</div>
-          <strong>{fmtUsdc(locked)} USDC</strong>
-        </div>
-        <div>
-          <div className="muted">Wallet</div>
-          <strong>{fmtUsdc(balance.data)} USDC</strong>
-        </div>
-        <div>
-          <div className="muted">Jurors in pool</div>
-          <strong>{String(pool.data ?? "–")}</strong>
+        <div className="panel" style={{ marginTop: 20 }}>
+          <h3>How juror pay works</h3>
+          <ol className="steps" style={{ marginTop: 16 }}>
+            <li>
+              Each dispute you&apos;re drawn for locks {fmtUsdc(minStake.data)} USDC of your stake.
+            </li>
+            <li>
+              Read the job and the delivered work, then commit a hidden vote.
+            </li>
+            <li>
+              Reveal your vote once commits close.
+            </li>
+            <li>
+              Vote with the majority and share the {fmtUsdc(fee.data)} USDC fee plus penalties. Vote against it, or don&apos;t reveal, and lose{" "}
+              {slash.data !== undefined ? Number(slash.data) / 100 : "–"}% of the locked amount.
+            </li>
+          </ol>
         </div>
       </div>
-      <p className="muted">
-        Each dispute locks {fmtUsdc(minStake.data)} USDC of your stake. Vote with the majority and you share the {fmtUsdc(fee.data)} USDC fee plus
-        penalties; vote against it or fail to reveal and you lose {slash.data !== undefined ? Number(slash.data) / 100 : "–"}% of the locked amount.
-      </p>
-      <div className="row">
-        <input type="number" min="0" style={{ width: 160 }} value={amount} onChange={(e) => setAmount(e.target.value)} />
-        <button
-          disabled={busy || value === 0n}
-          onClick={() =>
-            run(
-              [
-                { label: "Approve USDC", args: { address: d.USDC, abi: abis.usdc, functionName: "approve", args: [d.DisputeResolver, value] } },
-                { label: "Stake", args: { address: d.DisputeResolver, abi: abis.resolver, functionName: "stake", args: [value] } },
-              ],
-              "Staked."
-            )
-          }
-        >
-          Stake
-        </button>
-        <button className="secondary" disabled={busy || value === 0n || value > stake - locked} onClick={() => run([{ label: "Unstake", args: { address: d.DisputeResolver, abi: abis.resolver, functionName: "unstake", args: [value] } }], "Unstaked.")}>
-          Unstake
-        </button>
-        {d.usdcIsMock && (
-          <button className="secondary" disabled={busy} onClick={() => run([{ label: "Faucet", args: { address: d.USDC, abi: abis.usdc, functionName: "faucet", args: [address!, toUsdc("1000")] } }], "Got 1,000 test USDC.")}>
-            Get 1,000 test USDC
+
+      <aside className="panel">
+        <div className="panel-head">
+          <h3>Stake USDC</h3>
+          <Badge tone={eligible ? "paid" : "plain"}>{eligible ? "Eligible for selection" : "Not eligible yet"}</Badge>
+        </div>
+        <label>
+          Amount
+          <span className="hint">Wallet balance {fmtUsdc(balance.data)} USDC</span>
+          <input type="number" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+        <div className="row" style={{ marginTop: 14 }}>
+          <button
+            disabled={busy || value === 0n}
+            onClick={() =>
+              run(
+                [
+                  { label: "Approve USDC", args: { address: d.USDC, abi: abis.usdc, functionName: "approve", args: [d.DisputeResolver, value] } },
+                  { label: "Stake", args: { address: d.DisputeResolver, abi: abis.resolver, functionName: "stake", args: [value] } },
+                ],
+                "Staked."
+              )
+            }
+          >
+            Stake
           </button>
-        )}
-      </div>
-      <Status status={status} />
-    </Card>
+          <button className="secondary" disabled={busy || value === 0n || value > free} onClick={() => run([{ label: "Unstake", args: { address: d.DisputeResolver, abi: abis.resolver, functionName: "unstake", args: [value] } }], "Unstaked.")}>
+            Unstake
+          </button>
+        </div>
+        <Status status={status} />
+      </aside>
+    </section>
   );
 }
 
@@ -81,7 +102,7 @@ function DisputeList({ ids, empty }: { ids: bigint[]; empty: string }) {
   const { data } = useReadContracts({
     contracts: ids.map((id) => ({ address: deployment!.DisputeResolver, abi: abis.resolver, functionName: "getDispute", args: [id] }) as const),
   });
-  if (!ids.length) return <p className="muted">{empty}</p>;
+  if (!ids.length) return <p className="muted" style={{ marginBottom: 0 }}>{empty}</p>;
   return (
     <table>
       <thead>
@@ -106,7 +127,7 @@ function DisputeList({ ids, empty }: { ids: bigint[]; empty: string }) {
               <td>{fmtUsdc(x?.amount)} USDC</td>
               <td>{x?.jurorCount}</td>
               <td>{x?.commitDeadline ? fmtTime(x.commitDeadline) : "–"}</td>
-              <td>{x && <Badge tone={x.status === 3 ? "ok" : x.status === 2 ? "warn" : "accent"}>{DisputeStatus[x.status]}</Badge>}</td>
+              <td>{x && <Badge tone={x.status === 3 ? "paid" : "disputed"}>{DisputeStatus[x.status]}</Badge>}</td>
             </tr>
           );
         })}
@@ -125,6 +146,7 @@ function Disputes() {
   return (
     <>
       <JurorPanel />
+      <div style={{ height: 40 }} />
       <Card title="Disputes you've been drawn for">
         <DisputeList ids={[...(mine.data || [])].reverse()} empty="You haven't been drawn for a dispute yet." />
       </Card>
@@ -138,8 +160,7 @@ function Disputes() {
 export default function DisputesPage() {
   return (
     <>
-      <h1>Jury</h1>
-      <p className="lead">Stake to join the jury pool. Jurors for each dispute are drawn at random with Chainlink VRF.</p>
+      <PageHead title="Jury" lead="Stake USDC to join the jury pool. When a job is disputed, Chainlink VRF draws its jurors at random from the pool." />
       <RequireDeployment>
         <Disputes />
       </RequireDeployment>

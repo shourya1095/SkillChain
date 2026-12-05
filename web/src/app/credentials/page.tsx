@@ -5,7 +5,7 @@ import { useAccount, useReadContract } from "wagmi";
 import { abis, useDeployment } from "@/lib/contracts";
 import { fmtTime, short } from "@/lib/format";
 import { useTx } from "@/lib/useTx";
-import { Badge, Card, Notice, RequireDeployment, Status } from "@/components/ui";
+import { Badge, Card, Notice, PageHead, RequireDeployment, Status } from "@/components/ui";
 import { CredentialList } from "@/components/Credentials";
 
 function Verify() {
@@ -26,8 +26,11 @@ function Verify() {
       {id !== null && cred.isError && <Notice kind="error">No credential #{String(id)}.</Notice>}
       {id !== null && cred.data && (
         <Notice kind={valid.data ? "ok" : "error"}>
-          #{String(id)} · {cred.data.skill} · holder {short(cred.data.holder)} · issuer {short(cred.data.issuer)} · {fmtTime(cred.data.issuedAt)} ·{" "}
-          {valid.data ? "valid" : cred.data.revoked ? "revoked" : "issuer no longer approved"}
+          <strong>
+            #{String(id)} {cred.data.skill}: {valid.data ? "valid" : cred.data.revoked ? "revoked" : "issuer no longer approved"}
+          </strong>
+          <br />
+          Held by <span className="mono">{short(cred.data.holder)}</span>, issued by <span className="mono">{short(cred.data.issuer)}</span> on {fmtTime(cred.data.issuedAt)}.
         </Notice>
       )}
     </Card>
@@ -42,7 +45,7 @@ function Issue() {
   const [skill, setSkill] = useState("");
   const [uri, setUri] = useState("");
   return (
-    <Card title="Issue a credential" actions={<Badge tone="ok">Approved issuer</Badge>}>
+    <Card title="Issue a credential" actions={<Badge tone="paid">Approved issuer</Badge>}>
       <div className="stack">
         <label>
           Holder address
@@ -95,8 +98,7 @@ function Credentials() {
 export default function CredentialsPage() {
   return (
     <>
-      <h1>Credentials</h1>
-      <p className="lead">Skill credentials issued on-chain by approved issuers. They show on each freelancer&apos;s profile.</p>
+      <PageHead title="Credentials" lead="Skill credentials issued on-chain by approved issuers. They show on each freelancer's profile." />
       <RequireDeployment>
         <Credentials />
       </RequireDeployment>

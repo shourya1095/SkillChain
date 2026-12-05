@@ -5,7 +5,7 @@ import { useAccount, useReadContract } from "wagmi";
 import { abis, useDeployment } from "@/lib/contracts";
 import { fetchJson, ipfsUrl, uploadFile, uploadJson, type Portfolio } from "@/lib/ipfs";
 import { useTx } from "@/lib/useTx";
-import { Card, Notice, RequireDeployment, Status } from "@/components/ui";
+import { Card, Notice, PageHead, RequireDeployment, Status } from "@/components/ui";
 
 type Project = Portfolio["projects"][number];
 
@@ -16,7 +16,7 @@ function ImageInput({ value, onChange, label }: { value?: string; onChange: (uri
     <div className="stack">
       <div className="row">
         {value && <img src={ipfsUrl(value)} alt="" style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 8 }} />}
-        <label className="btn secondary" style={{ flexDirection: "row", color: "var(--text)" }}>
+        <label className="btn secondary" style={{ flexDirection: "row"}}>
           {busy ? "Uploading…" : label}
           <input
             type="file"
@@ -113,7 +113,8 @@ function Editor() {
             <textarea value={pf.bio} onChange={(e) => set({ bio: e.target.value })} />
           </label>
           <label>
-            Skills (comma separated)
+            Skills
+            <span className="hint">Comma separated</span>
             <input value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="Solidity, React, Node.js" />
           </label>
           <div className="grid">
@@ -129,7 +130,7 @@ function Editor() {
       <Card title="Projects" actions={<button className="secondary small" onClick={() => set({ projects: [...pf.projects, { title: "" }] })}>Add project</button>}>
         {pf.projects.length === 0 && <p className="muted">Show off past work. Images are stored on IPFS.</p>}
         {pf.projects.map((p, i) => (
-          <div key={i} className="card" style={{ background: "var(--panel-2)" }}>
+          <div key={i} className="panel" style={{ background: "var(--paper)" }}>
             <div className="stack">
               <div className="row">
                 <input style={{ flex: 1 }} placeholder="Project title" value={p.title} onChange={(e) => setProject(i, { title: e.target.value })} />
@@ -144,11 +145,11 @@ function Editor() {
           </div>
         ))}
       </Card>
-      <div className="row">
+      <div className="row panel" style={{ justifyContent: "space-between" }}>
+        <span className="muted">Publishing uploads a new version to IPFS and points your wallet at it in one transaction.</span>
         <button disabled={busy} onClick={publish}>
           {busy ? "Publishing…" : "Publish portfolio"}
         </button>
-        <span className="muted">Publishing uploads a new version to IPFS and points your address at it in one transaction.</span>
       </div>
       <Status status={status} />
     </>
@@ -158,8 +159,7 @@ function Editor() {
 export default function EditProfilePage() {
   return (
     <>
-      <h1>Your portfolio</h1>
-      <p className="lead">Stored on IPFS, linked to your wallet on-chain, so nobody can change it but you.</p>
+      <PageHead title="Your portfolio" lead="Stored on IPFS and linked to your wallet on-chain, so nobody can change it but you." />
       <RequireDeployment>
         <Editor />
       </RequireDeployment>

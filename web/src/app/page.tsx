@@ -1,55 +1,92 @@
+"use client";
 import Link from "next/link";
+import { EscrowRail, RailLegend, statusLabel } from "@/components/EscrowRail";
+import { GettingStarted } from "@/components/GettingStarted";
+
+// A sample job, shown as a contract: four milestones in four different states.
+const sample = [
+  { name: "Wireframes", amount: 300_000000n, status: 2 },
+  { name: "Visual design", amount: 600_000000n, status: 2 },
+  { name: "Front-end build", amount: 900_000000n, status: 1 },
+  { name: "Launch support", amount: 400_000000n, status: 0 },
+];
+const MS = ["Funded", "Submitted", "Released"];
+const tone: Record<string, string> = { Funded: "locked", Submitted: "locked", Released: "paid" };
 
 export default function Home() {
+  const total = sample.reduce((s, m) => s + m.amount, 0n);
+  const paid = sample.filter((m) => m.status === 2).reduce((s, m) => s + m.amount, 0n);
   return (
     <>
       <section className="hero">
-        <h1>Freelance work, paid by escrow.</h1>
-        <p className="lead">
-          Clients lock USDC for each milestone up front. Freelancers get paid when work is approved, or automatically if
-          the client goes quiet. Disagreements go to a jury of staked users picked at random by Chainlink VRF.
-        </p>
-        <div className="row">
-          <Link className="btn" href="/jobs/new">
-            Post a job
-          </Link>
-          <Link className="btn secondary" href="/disputes">
-            Become a juror
-          </Link>
-          <Link className="btn secondary" href="/profile/edit">
-            Build your portfolio
-          </Link>
+        <div>
+          <h1>Get paid for every milestone you deliver.</h1>
+          <p className="lead">
+            Clients lock USDC in escrow before work starts. You get paid when they approve, or automatically if they go
+            quiet. If you disagree, a jury of staked strangers, drawn at random, decides.
+          </p>
+          <div className="row">
+            <Link className="btn" href="/jobs/new">
+              Post a job
+            </Link>
+            <Link className="btn secondary" href="/jobs">
+              See your work
+            </Link>
+          </div>
+        </div>
+
+        <div className="contract" aria-label="Example job">
+          <div className="contract-total">
+            <div>
+              <div className="faint">Landing page redesign</div>
+              <strong className="num">2,200 USDC</strong>
+            </div>
+            <span className="faint num">
+              {Number(paid / 1_000000n).toLocaleString()} of {Number(total / 1_000000n).toLocaleString()} paid
+            </span>
+          </div>
+          <EscrowRail milestones={sample} size="lg" />
+          <div style={{ marginTop: 18 }}>
+            {sample.map((m) => (
+              <div key={m.name} className="contract-row">
+                <span>{m.name}</span>
+                <span className="num muted">{Number(m.amount / 1_000000n).toLocaleString()} USDC</span>
+                <span className={`badge ${tone[MS[m.status]]}`}>{statusLabel[MS[m.status]]}</span>
+              </div>
+            ))}
+          </div>
+          <RailLegend />
         </div>
       </section>
-      <div className="grid">
-        <section className="card">
-          <h3>For clients</h3>
-          <ol className="steps">
-            <li>Split the job into milestones with deadlines.</li>
-            <li>Fund them all in one transaction.</li>
+
+      <GettingStarted />
+
+      <section className="roles">
+        <div className="role client">
+          <h3>Hiring</h3>
+          <p>Split the work into milestones and fund them in one transaction.</p>
+          <ul>
             <li>Approve each delivery, or dispute it during the review window.</li>
             <li>Missed deadlines can be refunded to you.</li>
-          </ol>
-        </section>
-        <section className="card">
-          <h3>For freelancers</h3>
-          <ol className="steps">
-            <li>See the money is locked before you start.</li>
+          </ul>
+        </div>
+        <div className="role freelancer">
+          <h3>Freelancing</h3>
+          <p>See the money is locked before you start a single hour.</p>
+          <ul>
             <li>Submit work as a link or an IPFS upload.</li>
-            <li>If the client doesn&apos;t respond in time, anyone can release your payment.</li>
-            <li>Show verified credentials and your IPFS portfolio on your profile.</li>
-          </ol>
-        </section>
-        <section className="card">
-          <h3>For jurors</h3>
-          <ol className="steps">
-            <li>Stake USDC to join the jury pool.</li>
-            <li>When drawn, commit a hidden vote, then reveal it.</li>
-            <li>Vote with the majority to share the fee and penalties.</li>
-            <li>Vote against it, or fail to reveal, and lose part of your stake.</li>
-          </ol>
-        </section>
-      </div>
+            <li>If the client doesn&apos;t answer in time, your payment releases anyway.</li>
+          </ul>
+        </div>
+        <div className="role juror">
+          <h3>Judging</h3>
+          <p>Stake USDC to join the jury pool. Chainlink VRF picks three or five jurors per dispute.</p>
+          <ul>
+            <li>Commit a hidden vote, then reveal it.</li>
+            <li>Side with the majority to earn the fee; vote against it and lose part of your stake.</li>
+          </ul>
+        </div>
+      </section>
     </>
   );
 }

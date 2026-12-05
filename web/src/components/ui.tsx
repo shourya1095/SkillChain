@@ -2,46 +2,54 @@
 import Link from "next/link";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { usePathname } from "next/navigation";
+import { formatEther } from "viem";
 import { useAccount, useBalance, useChains, useReadContract, useSwitchChain } from "wagmi";
 import { abis, getDeployment, useDeployment } from "@/lib/contracts";
 import { fmtUsdc, toUsdc } from "@/lib/format";
-import { useTx } from "@/lib/useTx";
+import { useTx, type TxStatus } from "@/lib/useTx";
 import { FAUCET_URL } from "@/lib/preflight";
 import type { ReactNode } from "react";
 
 export function Nav() {
-  const path = usePathname();
+  const path = usePathname() || "/";
   const { address } = useAccount();
   const links = [
-    { href: "/jobs", label: "Jobs" },
-    { href: "/disputes", label: "Jury" },
-    { href: "/credentials", label: "Credentials" },
-    { href: address ? `/profile/${address}` : "/profile/edit", label: "Profile" },
+    { href: "/jobs", label: "Work", match: (p: string) => p === "/jobs" || (p.startsWith("/jobs/") && p !== "/jobs/new") },
+    { href: "/jobs/new", label: "Post a job", match: (p: string) => p === "/jobs/new" },
+    { href: "/disputes", label: "Jury", match: (p: string) => p.startsWith("/disputes") },
+    { href: "/credentials", label: "Credentials", match: (p: string) => p.startsWith("/credentials") },
+    { href: address ? `/profile/${address}` : "/profile/edit", label: "Profile", match: (p: string) => p.startsWith("/profile") },
   ];
   return (
     <header className="nav">
-      <Link href="/" className="brand">
+      <Link href="/" className="brand" aria-label="SkillChain home">
+        <span className="brand-mark" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </span>
         SkillChain
       </Link>
       <nav>
         {links.map((l) => (
-          <Link key={l.label} href={l.href} className={path?.startsWith(l.href.split("/").slice(0, 2).join("/")) ? "active" : ""}>
+          <Link key={l.label} href={l.href} className={l.match(path) ? "active" : ""}>
             {l.label}
           </Link>
         ))}
       </nav>
-      <TestUsdc />
+      <WalletPill />
       <ConnectButton chainStatus="icon" showBalance={false} accountStatus="address" />
     </header>
   );
 }
 
-/** Shows the wallet's USDC balance and, on test deployments, a one-click faucet. */
-function TestUsdc() {
+const MIN_GAS = 5_000_000_000_000_000n;
+
+/** Gas and USDC balances for the connected wallet. Shared by the header and the dashboard. */
+export function useBalances() {
   const { address, isConnected } = useAccount();
   const { deployment } = useDeployment();
-  const { run, busy, status } = useTx();
-  const bal = useReadContract({
+  const usdc = useReadContract({
     address: deployment?.USDC,
     abi: abis.usdc,
     functionName: "balanceOf",
@@ -49,32 +57,58 @@ function TestUsdc() {
     query: { enabled: !!deployment && !!address },
   });
   const gas = useBalance({ address, query: { enabled: !!address } });
-  if (!isConnected || !deployment) return null;
-  const noGas = gas.data !== undefined && gas.data.value < 5_000_000_000_000_000n;
+  return {
+    isConnected,
+    deployment,
+    address,
+    usdc: usdc.data,
+    gas: gas.data?.value,
+    gasSymbol: gas.data?.symbol || "POL",
+    noGas: gas.data !== undefined && gas.data.value < MIN_GAS,
+  };
+}
+
+const fmtGas = (v?: bigint) => (v === undefined ? "–" : Number(formatEther(v)).toLocaleString(undefined, { maximumFractionDigits: 3 }));
+
+/** The test-USDC faucet as a button, used in the header and the getting-started checklist. */
+export function FaucetButton({ label = "+1,000 test USDC", className = "secondary small" }: { label?: string; className?: string }) {
+  const { address, deployment, noGas } = useBalances();
+  const { run, busy } = useTx();
+  if (!deployment?.usdcIsMock) return null;
   return (
-    <div className="row" style={{ gap: 8 }}>
-      {noGas && (
-        <a className="badge err" href={FAUCET_URL} target="_blank" rel="noreferrer" title="Transactions need a little POL for gas">
-          No {gas.data?.symbol} for gas: get some
+    <button
+      className={className}
+      disabled={busy || noGas || !address}
+      title={noGas ? "You need a little POL for gas first" : "Mint 1,000 free test USDC to your wallet"}
+      onClick={() => run([{ label: "Get test USDC", args: { address: deployment.USDC, abi: abis.usdc, functionName: "faucet", args: [address!, toUsdc("1000")] } }], "Added 1,000 test USDC")}
+    >
+      {busy ? "Minting…" : label}
+    </button>
+  );
+}
+
+function WalletPill() {
+  const { isConnected, deployment, usdc, gas, gasSymbol, noGas } = useBalances();
+  if (!isConnected || !deployment) return null;
+  return (
+    <div className="wallet-pill">
+      {noGas ? (
+        <a className="badge err" href={FAUCET_URL} target="_blank" rel="noreferrer" title="Every transaction needs a little POL for gas">
+          No {gasSymbol} for gas
         </a>
+      ) : (
+        <span className="num hide-sm" title="Gas balance">
+          {fmtGas(gas)} {gasSymbol}
+        </span>
       )}
-      <span className="muted" title={status?.text}>
-        {fmtUsdc(bal.data)} USDC
-      </span>
-      {status?.kind === "error" && <span className="badge err" title={status.text}>Faucet failed</span>}
-      {deployment.usdcIsMock && (
-        <button
-          className="secondary small"
-          disabled={busy || noGas}
-          title="Mint 1,000 free test USDC to your wallet"
-          onClick={() => run([{ label: "Get test USDC", args: { address: deployment.USDC, abi: abis.usdc, functionName: "faucet", args: [address!, toUsdc("1000")] } }], "Got 1,000 test USDC.")}
-        >
-          {busy ? "Minting…" : "+1,000 test USDC"}
-        </button>
-      )}
+      <span className="sep hide-sm" />
+      <span className="num">{fmtUsdc(usdc)} USDC</span>
+      <FaucetButton label="+1,000" />
     </div>
   );
 }
+
+export { fmtGas };
 
 /** Offers to switch the wallet to a chain where SkillChain is deployed (MetaMask adds Amoy if it's missing). */
 function SwitchChain({ chainId }: { chainId: number }) {
@@ -82,19 +116,18 @@ function SwitchChain({ chainId }: { chainId: number }) {
   const { switchChain, isPending, error } = useSwitchChain();
   const target = chains.find((c) => getDeployment(c.id));
   return (
-    <Notice>
-      <div className="stack">
-        <span>SkillChain isn&apos;t deployed on the network your wallet is using (chain {chainId}).</span>
-        {target && (
-          <div>
-            <button disabled={isPending} onClick={() => switchChain({ chainId: target.id })}>
-              {isPending ? "Check your wallet…" : `Switch to ${target.name}`}
-            </button>
-          </div>
-        )}
-        {error && <span className="muted">{error.message.split("\n")[0]}</span>}
-      </div>
-    </Notice>
+    <div className="panel">
+      <h3>Wrong network</h3>
+      <p className="muted" style={{ marginTop: 6 }}>
+        Your wallet is on chain {chainId}, where SkillChain isn&apos;t deployed.
+      </p>
+      {target && (
+        <button disabled={isPending} onClick={() => switchChain({ chainId: target.id })}>
+          {isPending ? "Confirm in your wallet…" : `Switch to ${target.name}`}
+        </button>
+      )}
+      {error && <Notice kind="error">{error.message.split("\n")[0]}</Notice>}
+    </div>
   );
 }
 
@@ -105,7 +138,16 @@ function SwitchChain({ chainId }: { chainId: number }) {
 export function RequireDeployment({ children, readOnly = false }: { children: ReactNode; readOnly?: boolean }) {
   const { isConnected } = useAccount();
   const { chainId, deployment } = useDeployment();
-  if (!isConnected && !readOnly) return <Notice>Connect a wallet to continue.</Notice>;
+  if (!isConnected && !readOnly)
+    return (
+      <div className="panel">
+        <h3>Connect your wallet</h3>
+        <p className="muted" style={{ marginTop: 6 }}>
+          SkillChain runs on your wallet. Connect MetaMask or another browser wallet to continue.
+        </p>
+        <ConnectButton />
+      </div>
+    );
   if (!deployment) return <SwitchChain chainId={chainId} />;
   return <>{children}</>;
 }
@@ -114,9 +156,9 @@ export function Notice({ children, kind = "info" }: { children: ReactNode; kind?
   return <div className={`notice ${kind}`}>{children}</div>;
 }
 
-export function Status({ status }: { status: { kind: "info" | "ok" | "error"; text: string } | null }) {
-  if (!status) return null;
-  return <Notice kind={status.kind}>{status.text}</Notice>;
+export function Status({ status }: { status: TxStatus }) {
+  if (!status || status.kind !== "error") return null;
+  return <Notice kind="error">{status.text}</Notice>;
 }
 
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: string }) {
@@ -134,5 +176,19 @@ export function Card({ children, title, actions }: { children: ReactNode; title?
       )}
       {children}
     </section>
+  );
+}
+
+export function PageHead({ title, lead, actions }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="page-head">
+      <div className="row">
+        <div>
+          <h1>{title}</h1>
+          {lead && <p className="lead">{lead}</p>}
+        </div>
+        {actions}
+      </div>
+    </div>
   );
 }

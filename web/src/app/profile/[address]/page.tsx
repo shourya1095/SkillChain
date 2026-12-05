@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { abis, useDeployment } from "@/lib/contracts";
 import { fmtTime, fmtUsdc, sameAddr, short } from "@/lib/format";
 import { fetchJson, ipfsUrl, type Portfolio } from "@/lib/ipfs";
-import { Badge, Card, Notice, RequireDeployment } from "@/components/ui";
+import { Notice, RequireDeployment } from "@/components/ui";
 import { CredentialList } from "@/components/Credentials";
 
 function WorkStats({ who }: { who: Address }) {
@@ -21,18 +21,18 @@ function WorkStats({ who }: { who: Address }) {
   const earned = list.reduce((s, j) => s + (j?.releasedAmount ?? 0n), 0n);
   const done = list.filter((j) => j && j.openMilestones === 0 && j.releasedAmount > 0n).length;
   return (
-    <div className="grid">
-      <div>
-        <div className="muted">Jobs as freelancer</div>
+    <div className="stats compact">
+      <div className="stat">
+        <div className="faint">Jobs taken</div>
         <strong>{ids.data?.length ?? "–"}</strong>
       </div>
-      <div>
-        <div className="muted">Completed</div>
+      <div className="stat">
+        <div className="faint">Completed</div>
         <strong>{done}</strong>
       </div>
-      <div>
-        <div className="muted">Paid through escrow</div>
-        <strong>{fmtUsdc(earned)} USDC</strong>
+      <div className="stat">
+        <div className="faint">Paid through escrow</div>
+        <strong>{fmtUsdc(earned)}</strong> <span className="faint">USDC</span>
       </div>
     </div>
   );
@@ -48,80 +48,85 @@ function ProfileView({ who }: { who: Address }) {
   const mine = sameAddr(address, who);
   const pf = p.data;
 
+  const name = pf?.name || short(who);
+  const links = Object.entries(pf?.links || {}).filter(([, v]) => v);
+
   return (
     <>
-      <Card>
-        <div className="spread">
-          <div className="row" style={{ gap: 16 }}>
-            {pf?.avatar ? <img className="avatar" src={ipfsUrl(pf.avatar)} alt="" /> : <div className="avatar" />}
-            <div>
-              <h1 style={{ margin: 0 }}>{pf?.name || short(who)}</h1>
-              {pf?.headline && <div className="muted">{pf.headline}</div>}
-              <div className="mono muted">{who}</div>
-            </div>
-          </div>
-          {mine && (
-            <Link className="btn secondary" href="/profile/edit">
-              Edit portfolio
-            </Link>
-          )}
+      <div className="page-head profile-head">
+        {pf?.avatar ? <img className="avatar" src={ipfsUrl(pf.avatar)} alt="" /> : <div className="avatar" aria-hidden>{(pf?.name || "?").slice(0, 1).toUpperCase()}</div>}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h1>{name}</h1>
+          {pf?.headline && <p className="lead" style={{ marginTop: 4, marginBottom: 6 }}>{pf.headline}</p>}
+          <div className="mono faint">{who}</div>
         </div>
-        {pf?.bio && <p style={{ whiteSpace: "pre-wrap" }}>{pf.bio}</p>}
-        {pf?.skills?.length ? (
-          <div className="chips">
-            {pf.skills.map((s) => (
-              <Badge key={s} tone="accent">
-                {s}
-              </Badge>
-            ))}
-          </div>
-        ) : null}
-        {pf?.links && (
-          <div className="row" style={{ marginTop: 12 }}>
-            {Object.entries(pf.links)
-              .filter(([, v]) => v)
-              .map(([k, v]) => (
-                <a key={k} href={v} target="_blank" rel="noreferrer noopener">
+        {mine && (
+          <Link className="btn secondary" href="/profile/edit">
+            Edit portfolio
+          </Link>
+        )}
+      </div>
+
+      <div className="split">
+        <div>
+          {!cid.data && (
+            <div className="empty" style={{ marginBottom: 32 }}>
+              <h3>{mine ? "Your portfolio is empty" : "No portfolio yet"}</h3>
+              <p className="muted" style={{ marginBottom: mine ? undefined : 0 }}>
+                {mine ? "Add a bio, skills and past projects. Clients see it before they hire you." : "This wallet hasn't published a portfolio."}
+              </p>
+              {mine && <Link className="btn" href="/profile/edit">Build your portfolio</Link>}
+            </div>
+          )}
+          {cid.data && p.isFetched && !pf && <Notice kind="error">Couldn&apos;t load the portfolio from IPFS. The gateway may be slow; try again shortly.</Notice>}
+          {pf?.bio && <p style={{ whiteSpace: "pre-wrap", fontSize: "1.05rem" }}>{pf.bio}</p>}
+          {pf?.skills?.length ? (
+            <div className="chips" style={{ marginBottom: 16 }}>
+              {pf.skills.map((s) => (
+                <span key={s} className="chip">{s}</span>
+              ))}
+            </div>
+          ) : null}
+          {links.length > 0 && (
+            <div className="row" style={{ marginBottom: 8 }}>
+              {links.map(([k, v]) => (
+                <a key={k} href={v} target="_blank" rel="noreferrer noopener" style={{ textTransform: "capitalize" }}>
                   {k}
                 </a>
               ))}
-          </div>
-        )}
-        {cid.data ? (
-          <p className="muted" style={{ fontSize: 13 }}>
-            {cid.data.startsWith("data:") ? "Portfolio stored inline on-chain (IPFS not set up on this site)" : "Portfolio stored on IPFS"}{" "}
-            <a href={ipfsUrl(cid.data)} target="_blank" rel="noreferrer" className="mono">
-              {cid.data.startsWith("local:") ? "(local dev store)" : cid.data.startsWith("data:") ? "" : cid.data}
-            </a>{" "}
-            · updated {fmtTime(updated.data)}
-          </p>
-        ) : (
-          <Notice>{mine ? "You haven't published a portfolio yet." : "No portfolio published yet."}</Notice>
-        )}
-        {cid.data && p.isFetched && !pf && <Notice kind="error">Couldn&apos;t load the portfolio from IPFS. The gateway may be slow; try again shortly.</Notice>}
-      </Card>
+            </div>
+          )}
 
-      <Card title="Track record">
-        <WorkStats who={who} />
-      </Card>
-
-      <Card title="Verified credentials">
-        <CredentialList holder={who} />
-      </Card>
-
-      {pf?.projects?.length ? (
-        <Card title="Projects">
-          <div className="grid">
-            {pf.projects.map((pr, i) => (
-              <div key={i} className="card" style={{ background: "var(--panel-2)", margin: 0 }}>
-                {pr.image && <img src={ipfsUrl(pr.image)} alt="" style={{ width: "100%", borderRadius: 8, marginBottom: 10 }} />}
-                <h3>{pr.url ? <a href={pr.url} target="_blank" rel="noreferrer noopener">{pr.title}</a> : pr.title}</h3>
-                {pr.description && <p className="muted" style={{ margin: 0 }}>{pr.description}</p>}
+          {pf?.projects?.length ? (
+            <section>
+              <h2 style={{ marginBottom: 16 }}>Projects</h2>
+              <div className="grid">
+                {pf.projects.map((pr, i) => (
+                  <div key={i} className="panel" style={{ margin: 0 }}>
+                    {pr.image && <img src={ipfsUrl(pr.image)} alt="" style={{ width: "100%", borderRadius: 6, marginBottom: 12 }} />}
+                    <h3>{pr.url ? <a href={pr.url} target="_blank" rel="noreferrer noopener">{pr.title}</a> : pr.title}</h3>
+                    {pr.description && <p className="muted" style={{ margin: "6px 0 0" }}>{pr.description}</p>}
+                  </div>
+                ))}
               </div>
-            ))}
+            </section>
+          ) : null}
+        </div>
+
+        <aside>
+          <WorkStats who={who} />
+          <div className="panel" style={{ marginTop: 20 }}>
+            <h3 style={{ marginBottom: 14 }}>Verified credentials</h3>
+            <CredentialList holder={who} />
           </div>
-        </Card>
-      ) : null}
+          {cid.data && (
+            <p className="faint" style={{ marginTop: 14 }}>
+              {cid.data.startsWith("data:") ? "Stored inline on-chain." : cid.data.startsWith("local:") ? "Stored in the local dev store." : "Stored on IPFS."} Updated {fmtTime(updated.data)}.{" "}
+              {!cid.data.startsWith("data:") && <a href={ipfsUrl(cid.data)} target="_blank" rel="noreferrer">View the raw file</a>}
+            </p>
+          )}
+        </aside>
+      </div>
     </>
   );
 }
