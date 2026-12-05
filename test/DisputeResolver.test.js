@@ -317,3 +317,33 @@ describe("DisputeResolver", function () {
     });
   });
 });
+
+describe("TestnetVRFCoordinator", function () {
+  it("lets anyone deliver randomness for a pending request, once", async () => {
+    const [owner, treasury, client, freelancer, ...rest] = await ethers.getSigners();
+    const { USDC, PARAMS, createJob } = require("./helpers/fixture");
+    const usdc = await (await ethers.getContractFactory("MockUSDC")).deploy();
+    const escrow = await (await ethers.getContractFactory("SkillEscrow")).deploy(owner.address, treasury.address, 250);
+    const vrf = await (await ethers.getContractFactory("TestnetVRFCoordinator")).deploy();
+    const resolver = await (await ethers.getContractFactory("DisputeResolver")).deploy(
+      await vrf.getAddress(), await usdc.getAddress(), treasury.address, PARAMS, 0, ethers.ZeroHash
+    );
+    await resolver.setEscrow(await escrow.getAddress());
+    await escrow.setDisputeResolver(await resolver.getAddress());
+    await escrow.setAllowedToken(await usdc.getAddress(), true);
+    for (const s of [client, freelancer, ...rest.slice(0, 3)]) {
+      await usdc.faucet(s.address, USDC(1000));
+      await usdc.connect(s).approve(await escrow.getAddress(), ethers.MaxUint256);
+      await usdc.connect(s).approve(await resolver.getAddress(), ethers.MaxUint256);
+    }
+    for (const j of rest.slice(0, 3)) await resolver.connect(j).stake(USDC(100));
+    const { jobId } = await createJob({ escrow, usdc, client, freelancer }, [100]);
+    await escrow.connect(freelancer).submitMilestone(jobId, 0, "x");
+    await escrow.connect(client).raiseDispute(jobId, 0);
+    const d = await resolver.getDispute(1);
+    await vrf.connect(rest[5]).fulfill(d.requestId);
+    expect((await resolver.getDispute(1)).status).to.equal(DisputeStatus.Voting);
+    expect((await resolver.getJurors(1)).length).to.equal(3);
+    await expect(vrf.fulfill(d.requestId)).to.be.revertedWith("Unknown or fulfilled request");
+  });
+});

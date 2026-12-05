@@ -61,7 +61,7 @@ function SubmitForm({ onSubmit, busy }: { onSubmit: (uri: string) => void; busy:
 
 function MilestoneRow({ jobId, index, m, job, d, title }: { jobId: bigint; index: number; m: Milestone; job: Job; d: Deployment; title?: string }) {
   const config = useConfig();
-  const { address, chainId } = useAccount();
+  const { address } = useAccount();
   const { run, busy, status } = useTx();
   const now = Math.floor(Date.now() / 1000);
   const s = MilestoneStatus[m.status];
@@ -84,7 +84,7 @@ function MilestoneRow({ jobId, index, m, job, d, title }: { jobId: bigint; index
     steps.push({ label: "Open the dispute", args: { address: d.SkillEscrow, abi: abis.escrow, functionName: "raiseDispute", args: [jobId, BigInt(index)] } as const });
     await run(
       steps,
-      chainId === 31337 ? "Dispute opened. Locally, run `npm run vrf:local` to draw the jurors." : "Dispute opened. Chainlink VRF will draw the jurors in a minute or two."
+      d.vrfTestMode ? "Dispute opened. Open it to draw the jurors." : "Dispute opened. Chainlink VRF will draw the jurors in a minute or two."
     );
   }
 

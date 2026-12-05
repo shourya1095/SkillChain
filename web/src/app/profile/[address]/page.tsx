@@ -89,9 +89,9 @@ function ProfileView({ who }: { who: Address }) {
         )}
         {cid.data ? (
           <p className="muted" style={{ fontSize: 13 }}>
-            Portfolio stored on IPFS{" "}
+            {cid.data.startsWith("data:") ? "Portfolio stored inline on-chain (IPFS not set up on this site)" : "Portfolio stored on IPFS"}{" "}
             <a href={ipfsUrl(cid.data)} target="_blank" rel="noreferrer" className="mono">
-              {cid.data.startsWith("local:") ? "(local dev store)" : cid.data}
+              {cid.data.startsWith("local:") ? "(local dev store)" : cid.data.startsWith("data:") ? "" : cid.data}
             </a>{" "}
             · updated {fmtTime(updated.data)}
           </p>

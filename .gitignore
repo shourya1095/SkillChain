@@ -11,3 +11,4 @@ web/.local-ipfs/
 web/node_modules/
 deployments/localhost.json
 web/tsconfig.tsbuildinfo
+deployments/*-demo-jurors.json

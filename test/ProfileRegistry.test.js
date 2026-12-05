@@ -16,7 +16,7 @@ describe("ProfileRegistry", function () {
   it("rejects empty or oversized CIDs", async () => {
     const reg = await (await ethers.getContractFactory("ProfileRegistry")).deploy();
     await expect(reg.setPortfolio("")).to.be.revertedWith("Bad CID");
-    await expect(reg.setPortfolio("x".repeat(129))).to.be.revertedWith("Bad CID");
+    await expect(reg.setPortfolio("x".repeat(4097))).to.be.revertedWith("Bad CID");
   });
 });
 

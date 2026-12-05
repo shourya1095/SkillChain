@@ -42,7 +42,7 @@ git clone https://github.com/shourya1095/skillchain.git
 cd skillchain
 npm install
 npx hardhat compile
-npx hardhat test          # 48 tests
+npx hardhat test          # 49 tests
 npm run coverage
 ```
 
@@ -63,30 +63,45 @@ In MetaMask, add the network `http://127.0.0.1:8545` (chain ID 31337) and import
 test accounts (`npx hardhat node` prints their keys). Account 0 is the admin and an approved
 credential issuer.
 
-Chainlink VRF doesn't exist on a local chain, so after you open a dispute run
-`npm run vrf:local` in the repo root to draw the jurors.
+Chainlink VRF doesn't exist on a local chain, so local deploys use `TestnetVRFCoordinator`:
+open the dispute page and press **Draw jurors** (or run `npm run vrf:local`).
 
 Without a `PINATA_JWT`, the dev server keeps uploads in `web/.local-ipfs/` and serves them itself,
 so you can try portfolios and job descriptions without an account. Production builds refuse to do this.
 
 ## Deploying to Polygon Amoy
 
-1. Copy `.env.example` to `.env` and set `AMOY_RPC_URL` and a testnet-only `DEPLOYER_PRIVATE_KEY`.
-   Get Amoy POL from the [Polygon faucet](https://faucet.polygon.technology).
-2. Create a VRF v2.5 subscription at [vrf.chain.link](https://vrf.chain.link), fund it with testnet LINK
+### Quick test deploy (no Chainlink setup)
+
+1. Copy `.env.example` to `.env` and set a testnet-only `DEPLOYER_PRIVATE_KEY` funded with about
+   0.5 Amoy POL (from the [Polygon faucet](https://faucet.polygon.technology)). An Alchemy or Infura
+   `AMOY_RPC_URL` is more reliable than the public one.
+2. Leave `VRF_SUBSCRIPTION_ID` and `USDC_ADDRESS` empty and run `npm run deploy:amoy`. This deploys
+   `MockUSDC` (anyone can mint test USDC from the app's header) and `TestnetVRFCoordinator`, which lets
+   anyone trigger a juror draw with the **Draw jurors** button. Commit and reveal windows are 15 minutes each.
+3. Optional: `npm run demo-jurors:amoy` creates three staked juror wallets and saves their keys in
+   `deployments/amoy-demo-jurors.json`. Import them into MetaMask to play every role in a dispute yourself.
+
+Test-mode randomness is predictable and anyone can trigger it, so it's for testing only.
+
+### With Chainlink VRF
+
+1. Create a VRF v2.5 subscription at [vrf.chain.link](https://vrf.chain.link), fund it with testnet LINK
    from [faucets.chain.link](https://faucets.chain.link), and put its ID in `VRF_SUBSCRIPTION_ID`.
-3. Pick a token: leave `USDC_ADDRESS` empty to deploy `MockUSDC` (anyone can mint, testing only), or use
-   Circle's Amoy test USDC.
-4. Deploy, then add the printed `DisputeResolver` address as a consumer on your VRF subscription:
+2. Pick a token: leave `USDC_ADDRESS` empty to deploy `MockUSDC`, or use Circle's Amoy test USDC.
+3. Deploy, then add the printed `DisputeResolver` address as a consumer on your VRF subscription:
 
    ```bash
    npm run deploy:amoy
    npm run verify:amoy     # needs POLYGONSCAN_API_KEY
    ```
 
-5. The deploy writes the addresses to `deployments/amoy.json` and `web/src/contracts/deployments.json`.
-   Commit the latter, set the `web/.env.local` values (WalletConnect project ID, Pinata JWT and gateway)
-   in your host (e.g. Vercel, with `web` as the root directory) and deploy the frontend.
+### Frontend
+
+The deploy writes the addresses to `deployments/amoy.json` and `web/src/contracts/deployments.json`.
+Commit the latter and deploy `web/` (e.g. on Vercel with `web` as the root directory) with
+`NEXT_PUBLIC_CHAINS=amoy`. Without `PINATA_JWT` the site still works: job descriptions and portfolios
+are stored inline instead of on IPFS, and file uploads are turned off.
 
 Set `ADMIN_ADDRESS` to a Safe multisig for anything beyond a demo: the deploy hands it the escrow's
 admin and pauser roles, and starts the resolver's ownership transfer (the Safe then calls `acceptOwnership`).

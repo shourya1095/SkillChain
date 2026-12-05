@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { usePathname } from "next/navigation";
-import { useAccount } from "wagmi";
-import { useDeployment } from "@/lib/contracts";
+import { useAccount, useChains, useReadContract, useSwitchChain } from "wagmi";
+import { abis, getDeployment, useDeployment } from "@/lib/contracts";
+import { fmtUsdc, toUsdc } from "@/lib/format";
+import { useTx } from "@/lib/useTx";
 import type { ReactNode } from "react";
 
 export function Nav() {
@@ -27,8 +29,63 @@ export function Nav() {
           </Link>
         ))}
       </nav>
+      <TestUsdc />
       <ConnectButton chainStatus="icon" showBalance={false} accountStatus="address" />
     </header>
+  );
+}
+
+/** Shows the wallet's USDC balance and, on test deployments, a one-click faucet. */
+function TestUsdc() {
+  const { address, isConnected } = useAccount();
+  const { deployment } = useDeployment();
+  const { run, busy, status } = useTx();
+  const bal = useReadContract({
+    address: deployment?.USDC,
+    abi: abis.usdc,
+    functionName: "balanceOf",
+    args: [address!],
+    query: { enabled: !!deployment && !!address },
+  });
+  if (!isConnected || !deployment) return null;
+  return (
+    <div className="row" style={{ gap: 8 }}>
+      <span className="muted" title={status?.text}>
+        {fmtUsdc(bal.data)} USDC
+      </span>
+      {deployment.usdcIsMock && (
+        <button
+          className="secondary small"
+          disabled={busy}
+          title="Mint 1,000 free test USDC to your wallet"
+          onClick={() => run([{ label: "Get test USDC", args: { address: deployment.USDC, abi: abis.usdc, functionName: "faucet", args: [address!, toUsdc("1000")] } }], "Got 1,000 test USDC.")}
+        >
+          {busy ? "Minting…" : "+1,000 test USDC"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Offers to switch the wallet to a chain where SkillChain is deployed (MetaMask adds Amoy if it's missing). */
+function SwitchChain({ chainId }: { chainId: number }) {
+  const chains = useChains();
+  const { switchChain, isPending, error } = useSwitchChain();
+  const target = chains.find((c) => getDeployment(c.id));
+  return (
+    <Notice>
+      <div className="stack">
+        <span>SkillChain isn&apos;t deployed on the network your wallet is using (chain {chainId}).</span>
+        {target && (
+          <div>
+            <button disabled={isPending} onClick={() => switchChain({ chainId: target.id })}>
+              {isPending ? "Check your wallet…" : `Switch to ${target.name}`}
+            </button>
+          </div>
+        )}
+        {error && <span className="muted">{error.message.split("\n")[0]}</span>}
+      </div>
+    </Notice>
   );
 }
 
@@ -40,13 +97,7 @@ export function RequireDeployment({ children, readOnly = false }: { children: Re
   const { isConnected } = useAccount();
   const { chainId, deployment } = useDeployment();
   if (!isConnected && !readOnly) return <Notice>Connect a wallet to continue.</Notice>;
-  if (!deployment)
-    return (
-      <Notice>
-        SkillChain isn&apos;t deployed on chain {chainId}. Switch to Polygon Amoy or your local Hardhat node, or run the
-        deploy script for this chain.
-      </Notice>
-    );
+  if (!deployment) return <SwitchChain chainId={chainId} />;
   return <>{children}</>;
 }
 
