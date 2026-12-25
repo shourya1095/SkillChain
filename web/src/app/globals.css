@@ -10,6 +10,7 @@
   --ink-3: #7b859c;
   --paper: #f3f5f9;
   --surface: #ffffff;
+  --tint: #e0e6f1;
   --line: #dce1ea;
   --line-2: #c7cfdc;
   --locked: #2f5bea;
@@ -74,9 +75,17 @@ section + section { margin-top: 40px; }
 .nav nav a { color: var(--ink-2); text-decoration: none; padding: 7px 12px; border-radius: var(--r-sm); font-weight: 500; }
 .nav nav a:hover { color: var(--ink); background: var(--surface); }
 .nav nav a.active { color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-.wallet-pill { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 0.9rem; }
-.wallet-pill .num { font-weight: 600; }
-.wallet-pill .sep { width: 1px; height: 16px; background: var(--line); }
+/* Wallet: reads as part of the bar, like the links on its left */
+.wallet { display: flex; align-items: center; gap: 12px; font-size: 0.9rem; color: var(--ink-2); }
+.wallet .sep { width: 1px; height: 16px; background: var(--line-2); }
+.wallet-btn { background: none; color: var(--ink-2); font-weight: 500; padding: 7px 10px; }
+.wallet-btn:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
+.wallet-btn i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink-3); flex: none; }
+.wallet-btn.on i { background: var(--paid); border-color: var(--paid); }
+.wallet-btn.wrong { color: var(--danger); }
+.wallet-btn.wrong i { background: var(--danger); border-color: var(--danger); }
+.wallet-btn img { width: 18px; height: 18px; display: block; border-radius: 50%; }
+.nav > .wallet { margin-right: -10px; }
 
 /* Panels: borders, not shadows; padding scales with importance */
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 24px; }
@@ -96,14 +105,15 @@ textarea { min-height: 110px; resize: vertical; }
 input.mono { font-family: var(--mono); font-size: 0.9rem; }
 
 /* Buttons */
-button, .btn { font: 600 0.95rem/1 var(--body); display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px; border-radius: var(--r-sm); border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; text-decoration: none; white-space: nowrap; }
-button:hover:not(:disabled), .btn:hover { background: #22325a; color: #fff; }
+/* Quiet by default: a soft tint that only turns solid ink when pointed at. */
+button, .btn { font: 550 0.9rem/1.2 var(--body); display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 14px; border-radius: var(--r-sm); border: 1px solid transparent; background: var(--tint); color: var(--ink); cursor: pointer; text-decoration: none; white-space: nowrap; transition: background-color 0.15s ease, color 0.15s ease; }
+button:hover:not(:disabled), .btn:hover { background: var(--ink); color: #fff; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
-button.secondary, .btn.secondary { background: var(--surface); color: var(--ink); border-color: var(--line-2); }
-button.secondary:hover:not(:disabled), .btn.secondary:hover { background: var(--paper); color: var(--ink); }
-button.danger { background: var(--surface); color: var(--disputed); border-color: #e7c48f; }
+button.secondary, .btn.secondary { background: transparent; color: var(--ink-2); border-color: var(--line-2); }
+button.secondary:hover:not(:disabled), .btn.secondary:hover { background: var(--surface); color: var(--ink); border-color: var(--ink-3); }
+button.danger { background: transparent; color: var(--disputed); border-color: #e7c48f; }
 button.danger:hover:not(:disabled) { background: var(--disputed-soft); color: var(--disputed); }
-button.small, .btn.small { padding: 7px 12px; font-size: 0.85rem; }
+button.small, .btn.small { padding: 6px 11px; font-size: 0.85rem; }
 button.ghost { background: none; border-color: transparent; color: var(--ink-2); }
 button.ghost:hover:not(:disabled) { background: var(--paper); color: var(--ink); }
 
@@ -163,11 +173,11 @@ td.right, th.right { text-align: right; }
 
 /* Home backdrop: job blocks on a chain. ".calm" lays soft paper behind text so it stays readable. */
 .chain-bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
-.chain-bg-toggle { position: fixed; left: 16px; bottom: 16px; z-index: 10; width: 40px; height: 40px; padding: 0; border-radius: 50%; }
+.chain-bg-toggle { position: fixed; left: 16px; bottom: 16px; z-index: 10; width: 32px; height: 32px; padding: 0; border-radius: 50%; background: var(--paper); color: var(--ink-3); }
 .calm { position: relative; isolation: isolate; }
 .calm::before { content: ""; position: absolute; inset: -28px; z-index: -1; background: var(--paper); opacity: 0.95; filter: blur(22px); pointer-events: none; }
 /* No free margin at these widths: sit above the headline instead of floating over content. */
-@media (max-width: 1200px) { .chain-bg-toggle { position: absolute; left: auto; bottom: auto; right: 16px; margin-top: -14px; } }
+@media (max-width: 1200px) { .chain-bg-toggle { position: absolute; left: auto; bottom: auto; right: 16px; margin-top: -10px; } }
 @media (prefers-reduced-motion: reduce) { .chain-bg-toggle { display: none; } }
 
 /* Sequences (only for things that really are steps) */
@@ -257,7 +267,10 @@ td.right, th.right { text-align: right; }
   .nav nav { order: 3; flex: 1 1 100%; min-width: 0; overflow-x: auto; margin: 0 -8px; }
   .nav nav a { white-space: nowrap; padding: 6px 8px; }
   .nav .brand { margin-right: auto; }
-  .wallet-pill .hide-sm { display: none; }
+  .wallet .hide-sm { display: none; }
+  .wallet { gap: 6px; }
+  /* Connected: the logo mark alone, so balance and address stay on one line */
+  .nav:has(.wallet-btn.on, .wallet-btn.wrong) .brand { font-size: 0; gap: 0; }
   h1 { font-size: 1.95rem; }
   .panel, .card { padding: 18px; }
   table { font-size: 0.88rem; }

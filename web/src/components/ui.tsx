@@ -37,8 +37,7 @@ export function Nav() {
           </Link>
         ))}
       </nav>
-      <WalletPill />
-      <ConnectButton chainStatus="icon" showBalance={false} accountStatus="address" />
+      <Wallet />
     </header>
   );
 }
@@ -87,23 +86,66 @@ export function FaucetButton({ label = "+1,000 test USDC", className = "secondar
   );
 }
 
-function WalletPill() {
-  const { isConnected, deployment, usdc, gas, gasSymbol, noGas } = useBalances();
-  if (!isConnected || !deployment) return null;
+/** Connect button in the site's own style. Once connected it shows the address and opens the account menu. */
+export function WalletButton({ label = "Connect wallet", className = "wallet-btn" }: { label?: string; className?: string }) {
+  const chains = useChains();
   return (
-    <div className="wallet-pill">
-      {noGas ? (
-        <a className="badge err" href={FAUCET_URL} target="_blank" rel="noreferrer" title="Every transaction needs a little POL for gas">
-          No {gasSymbol} for gas
-        </a>
-      ) : (
-        <span className="num hide-sm" title="Gas balance">
-          {fmtGas(gas)} {gasSymbol}
-        </span>
+    <ConnectButton.Custom>
+      {({ account, chain, mounted, openAccountModal, openChainModal, openConnectModal }) => {
+        if (!mounted || !account || !chain)
+          return (
+            <button type="button" className={className} disabled={!mounted} onClick={openConnectModal}>
+              {className === "wallet-btn" && <i aria-hidden />}
+              {label}
+            </button>
+          );
+        if (chain.unsupported)
+          return (
+            <button type="button" className="wallet-btn wrong" onClick={openChainModal}>
+              <i aria-hidden />
+              Wrong network
+            </button>
+          );
+        return (
+          <>
+            {chains.length > 1 && (
+              <button type="button" className="wallet-btn" onClick={openChainModal} aria-label={`Network: ${chain.name}. Switch network`} title={chain.name}>
+                {chain.iconUrl ? <img src={chain.iconUrl} alt="" /> : chain.name}
+              </button>
+            )}
+            <button type="button" className="wallet-btn on" onClick={openAccountModal} title="Wallet details">
+              <i aria-hidden />
+              {account.displayName}
+            </button>
+          </>
+        );
+      }}
+    </ConnectButton.Custom>
+  );
+}
+
+function Wallet() {
+  const { isConnected, deployment, usdc, gas, gasSymbol, noGas } = useBalances();
+  return (
+    <div className="wallet">
+      {isConnected && deployment && (
+        <>
+          {noGas ? (
+            <a className="badge err" href={FAUCET_URL} target="_blank" rel="noreferrer" title="Every transaction needs a little POL for gas">
+              No {gasSymbol} for gas
+            </a>
+          ) : (
+            <span className="num hide-sm" title="Gas balance">
+              {fmtGas(gas)} {gasSymbol}
+            </span>
+          )}
+          <span className="sep hide-sm" />
+          <span className="num">{fmtUsdc(usdc)} USDC</span>
+          <FaucetButton label="+1,000" className="ghost small" />
+          <span className="sep hide-sm" />
+        </>
       )}
-      <span className="sep hide-sm" />
-      <span className="num">{fmtUsdc(usdc)} USDC</span>
-      <FaucetButton label="+1,000" />
+      <WalletButton />
     </div>
   );
 }
@@ -145,7 +187,7 @@ export function RequireDeployment({ children, readOnly = false }: { children: Re
         <p className="muted" style={{ marginTop: 6 }}>
           SkillChain runs on your wallet. Connect MetaMask or another browser wallet to continue.
         </p>
-        <ConnectButton />
+        <WalletButton className="" />
       </div>
     );
   if (!deployment) return <SwitchChain chainId={chainId} />;

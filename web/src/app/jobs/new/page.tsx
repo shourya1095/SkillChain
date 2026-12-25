@@ -215,7 +215,7 @@ function NewJobForm() {
               <span className="faint">The freelancer can see the money is there.</span>
             </li>
           </ol>
-          <button type="submit" disabled={busy || short} style={{ width: "100%" }}>
+          <button type="submit" disabled={busy || short}>
             {busy ? "Working…" : short ? "Not enough USDC" : "Fund and post job"}
           </button>
           {short && d.usdcIsMock && <p className="faint" style={{ marginTop: 10, marginBottom: 0 }}>Use the +1,000 button at the top to mint test USDC.</p>}
