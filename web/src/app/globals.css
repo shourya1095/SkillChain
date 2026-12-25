@@ -87,6 +87,10 @@ section + section { margin-top: 40px; }
 .wallet-btn.wrong i { background: var(--danger); border-color: var(--danger); }
 .wallet-btn img { width: 18px; height: 18px; display: block; border-radius: 50%; }
 .nav > .wallet { margin-right: -10px; }
+.wallet .ghost:hover:not(:disabled) { background: var(--surface); }
+.nav-auth { display: flex; gap: 4px; margin-right: -12px; }
+.nav-auth a { color: var(--ink-2); text-decoration: none; padding: 7px 12px; border-radius: var(--r-sm); font-size: 0.9rem; font-weight: 500; }
+.nav-auth a:hover { color: var(--ink); background: var(--surface); }
 
 /* Panels: borders, not shadows; padding scales with importance */
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 24px; }
@@ -257,8 +261,11 @@ td.right, th.right { text-align: right; }
   .nav { flex-wrap: wrap; gap: 10px 16px; padding: 10px 16px; }
   .nav nav { order: 3; flex: 1 1 100%; min-width: 0; overflow-x: auto; margin: 0 -8px; }
   .nav nav a { white-space: nowrap; padding: 6px 8px; }
+  .nav nav:empty { display: none; }
   .nav .brand { margin-right: auto; }
   .wallet .hide-sm { display: none; }
+  .nav-auth a { padding: 6px 8px; }
+  .nav-auth { margin-right: -8px; }
   .wallet { gap: 6px; }
   /* Connected: the logo mark alone, so balance and address stay on one line */
   .nav:has(.wallet-btn.on, .wallet-btn.wrong) .brand { font-size: 0; gap: 0; }
@@ -348,7 +355,6 @@ td.right, th.right { text-align: right; }
 
 /* Tabs and list toolbars */
 .toolbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin: 40px 0 20px; }
-.toolbar select { width: auto; padding: 7px 10px; font-size: 0.9rem; }
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line-2); }
 .toolbar .tabs { flex: 1; }
 .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px; padding: 10px 0; color: var(--ink-2); font-size: 0.95rem; }
@@ -439,6 +445,29 @@ button.solid:hover:not(:disabled) { background: #22325a; }
 .review-row .contract-row:nth-child(2) { border-top: 0; }
 .review { padding-block: 4px; }
 
+/* Logging in and signing up */
+.login { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 72px; align-items: start; padding-top: 32px; }
+.login .tabs { margin-bottom: 24px; }
+.login .notice { margin: 0; }
+.login-form { gap: 20px; }
+.wide { width: 100%; }
+button.solid.wide { padding: 12px 14px; }
+.opens { margin-top: 36px; max-width: 460px; }
+.opens ul { list-style: none; margin: 12px 0 0; padding: 0; }
+.opens li { display: grid; grid-template-columns: 110px 1fr; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line-2); }
+.opens strong { font-weight: 600; }
+.role-picker { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.role-picker legend { padding: 0; margin-bottom: 10px; font-size: 0.9rem; font-weight: 500; }
+.role-picker label { flex-direction: row; align-items: center; gap: 14px; padding: 13px 16px; border: 1px solid var(--line-2); border-radius: var(--r); cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; }
+.role-picker label:hover { border-color: var(--ink-3); }
+.role-picker label:has(:checked) { border-color: var(--ink); background: var(--paper); }
+.role-picker label:has(:focus-visible) { outline: 2px solid var(--locked); outline-offset: 2px; }
+.role-picker input { width: 16px; height: 16px; margin: 0; padding: 0; flex: none; accent-color: var(--ink); }
+.role-picker input:focus { box-shadow: none; }
+.role-picker label > span { display: grid; }
+.role-picker strong { font-size: 1rem; font-weight: 600; }
+.role-picker .muted { font-weight: 400; }
+
 /* Portfolio editor */
 .meter { height: 8px; border-radius: 4px; background: var(--line); margin: 12px 0 14px; overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--paid); transition: width 0.4s ease; }
@@ -456,6 +485,13 @@ button.solid:hover:not(:disabled) { background: #22325a; }
   .guide-stage { border-left: 0; border-top: 1px solid var(--line); }
   .guide-scene { min-height: 0; }
   .wizard-screen { grid-template-columns: minmax(0, 1fr); gap: 24px; min-height: 0; }
+  .login { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 8px; }
+  /* The form comes before the list of pages */
+  .login > div:first-child { display: contents; }
+  .login > div:first-child > * { margin: 0; }
+  .login > .contract { order: 1; padding: 20px; }
+  .login .opens { order: 2; max-width: none; }
+  .login .lead { margin-top: -16px !important; }
 }
 @media (max-width: 760px) {
   .guide-head { gap: 12px; }
@@ -472,6 +508,11 @@ button.solid:hover:not(:disabled) { background: #22325a; }
   .pool { grid-template-columns: repeat(5, 40px); }
   .pool span { width: 40px; height: 40px; }
   .ballot { padding: 10px; }
+  .stats .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .toolbar { flex-wrap: nowrap; }
+  .toolbar .tabs { min-width: 0; gap: 18px; overflow-x: auto; scrollbar-width: none; }
+  .toolbar .tabs button { flex: none; margin-bottom: 0; }
+  .calm::before { inset: -28px -16px; }
   .page-head { margin-top: -24px; padding: 24px 0 22px; }
   .terms { gap: 14px 28px; }
   .listing-head { display: none; }

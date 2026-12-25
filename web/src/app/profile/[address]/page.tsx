@@ -5,10 +5,11 @@ import { isAddress, type Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { abis, useDeployment } from "@/lib/contracts";
+import { ROLES } from "@/lib/account";
 import { LINK_LABELS, fmtDate, fmtTime, fmtUsdc, sameAddr, short } from "@/lib/format";
 import { fetchJson, ipfsUrl, type Portfolio } from "@/lib/ipfs";
 import { isOpen, useJobs, type JobRow } from "@/lib/useJobs";
-import { Badge, CopyButton, Notice, RequireDeployment } from "@/components/ui";
+import { Badge, CopyButton, Notice } from "@/components/ui";
 import { CredentialList, useCredentials } from "@/components/Credentials";
 import { JobTitle } from "@/components/JobTitle";
 
@@ -68,6 +69,7 @@ function ProfileView({ who }: { who: Address }) {
             <div className="row" style={{ gap: 4 }}>
               <span className="mono faint">{short(who)}</span>
               <CopyButton text={who} label="Copy address" className="ghost small" />
+              {pf?.role && pf.role in ROLES && <Badge tone="plain">{ROLES[pf.role].label}</Badge>}
             </div>
           </div>
           {mine && (
@@ -162,9 +164,5 @@ function ProfileView({ who }: { who: Address }) {
 export default function ProfilePage() {
   const { address } = useParams<{ address: string }>();
   if (!isAddress(address)) return <Notice kind="error">That isn&apos;t a valid address.</Notice>;
-  return (
-    <RequireDeployment readOnly>
-      <ProfileView who={address} />
-    </RequireDeployment>
-  );
+  return <ProfileView who={address} />;
 }

@@ -4,13 +4,13 @@ import { isAddress, type Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { abis, useDeployment } from "@/lib/contracts";
 import { useTx } from "@/lib/useTx";
-import { Badge, Card, ConnectBar, CopyButton, Notice, PageHead, RequireDeployment, Status } from "@/components/ui";
+import { Badge, Card, CopyButton, Notice, PageHead, Status } from "@/components/ui";
 import { Certificate, useCredentials } from "@/components/Credentials";
 import { CredentialGuide } from "@/components/guides";
 
 const isMissing = (e: Error | null) => /not found/i.test(e?.message ?? "");
 
-/** Anyone can check a credential, so this works without a wallet. */
+/** Looks up any credential, whoever holds it. */
 function Verify() {
   const { deployment } = useDeployment();
   const d = deployment!;
@@ -134,7 +134,7 @@ function Credentials() {
   const { address } = useAccount();
   return (
     <>
-      {address ? <Mine address={address} /> : <ConnectBar what="see the credentials you hold" />}
+      <Mine address={address!} />
       <div style={{ marginTop: 56 }}>
         <CredentialGuide />
       </div>
@@ -144,11 +144,11 @@ function Credentials() {
 
 export default function CredentialsPage() {
   return (
-    <RequireDeployment readOnly>
-      <PageHead title="Credentials" lead="Skill certificates signed by approved issuers. Anyone can check one, without an account or a wallet.">
+    <>
+      <PageHead title="Credentials" lead="Skill certificates signed by approved issuers. Check anyone's by its ID.">
         <Verify />
       </PageHead>
       <Credentials />
-    </RequireDeployment>
+    </>
   );
 }

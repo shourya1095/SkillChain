@@ -8,7 +8,7 @@ import { abis, DisputeStatus, Vote, useDeployment } from "@/lib/contracts";
 import { fmtTime, fmtUsdc, sameAddr, short } from "@/lib/format";
 import { ipfsUrl } from "@/lib/ipfs";
 import { useTx } from "@/lib/useTx";
-import { Badge, Card, Notice, RequireDeployment, Status } from "@/components/ui";
+import { BackLink, Badge, Card, Notice, Status } from "@/components/ui";
 import { useJobMeta } from "@/components/JobTitle";
 
 type Saved = { vote: number; salt: `0x${string}` };
@@ -68,7 +68,7 @@ function DisputeView({ id }: { id: bigint }) {
   return (
     <>
       <div className="page-head">
-        <Link href="/disputes" className="faint">Jury</Link>
+        <BackLink />
         <div className="spread" style={{ marginTop: 6 }}>
           <h1>Dispute #{String(id)}</h1>
           <Badge tone={x.status === 3 ? "paid" : "disputed"}>{DisputeStatus[x.status]}</Badge>
@@ -236,9 +236,5 @@ function JurorRow({ id, juror, resolver, you }: { id: bigint; juror: `0x${string
 
 export default function DisputePage() {
   const { id } = useParams<{ id: string }>();
-  return (
-    <RequireDeployment>
-      <DisputeView id={BigInt(id)} />
-    </RequireDeployment>
-  );
+  return <DisputeView id={BigInt(id)} />;
 }

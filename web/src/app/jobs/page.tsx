@@ -2,19 +2,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAccount, useReadContract } from "wagmi";
+import { useMember } from "@/lib/account";
 import { abis, MilestoneStatus, useDeployment } from "@/lib/contracts";
 import { fmtDate, fmtUsdc, short } from "@/lib/format";
 import { isOpen, nextUp, useJobs, type JobRow, type Ms, type Role } from "@/lib/useJobs";
-import { PageHead, RequireDeployment, Tabs, useBalances } from "@/components/ui";
+import { Notice, PageHead, Tabs, useBalances } from "@/components/ui";
 import { EscrowRail } from "@/components/EscrowRail";
 import { GettingStarted } from "@/components/GettingStarted";
-import { useIsVisitor } from "@/components/Guide";
 import { WorkGuide } from "@/components/guides";
 import { JobTitle } from "@/components/JobTitle";
 
 type Filter = "all" | "yours" | "active" | "done";
 const FILTERS: { value: Filter; label: string }[] = [
-  { value: "all", label: "All jobs" },
+  { value: "all", label: "All" },
   { value: "yours", label: "Waiting on you" },
   { value: "active", label: "Active" },
   { value: "done", label: "Complete" },
@@ -91,104 +91,83 @@ function Empty({ role }: { role: Role }) {
   );
 }
 
-function Dashboard() {
+function Dashboard({ role }: { role: Role }) {
   const { address } = useAccount();
   const { deployment } = useDeployment();
   const { usdc } = useBalances();
   const asClient = useReadContract({ address: deployment!.SkillEscrow, abi: abis.escrow, functionName: "jobsOfClient", args: [address!] });
   const asFreelancer = useReadContract({ address: deployment!.SkillEscrow, abi: abis.escrow, functionName: "jobsOfFreelancer", args: [address!] });
-  const hired = useJobs(asClient.data || []);
-  const working = useJobs(asFreelancer.data || []);
-  const [picked, setPicked] = useState<Role | null>(null);
+  const [mine, others] = role === "client" ? [asClient, asFreelancer] : [asFreelancer, asClient];
+  const jobs = useJobs(mine.data || []);
   const [filter, setFilter] = useState<Filter>("all");
 
-  const sum = (rows: JobRow[], pick: (m: Ms) => boolean) => rows.reduce((s, r) => s + r.milestones.filter(pick).reduce((a, m) => a + m.amount, 0n), 0n);
-  const earned = working.reduce((s, r) => s + (r.job?.releasedAmount || 0n), 0n);
-  const loading = asClient.isLoading || asFreelancer.isLoading;
-  // Open on the side that has jobs, until the person picks one.
-  const role: Role = picked ?? (!hired.length && working.length ? "freelancer" : "client");
-  const all = role === "client" ? hired : working;
-  const rows = all.filter((r) => matches(filter, role, r));
+  const locked = jobs.reduce((s, r) => s + r.milestones.filter(isOpen).reduce((a, m) => a + m.amount, 0n), 0n);
+  const paid = jobs.reduce((s, r) => s + (r.job?.releasedAmount || 0n), 0n);
+  const rows = jobs.filter((r) => matches(filter, role, r));
+  const hidden = others.data?.length ?? 0;
+  const other = role === "client" ? "freelancer" : "client";
+  const stats = [
+    ["Wallet balance", usdc],
+    [role === "client" ? "You've locked in escrow" : "Locked for you", locked],
+    [role === "client" ? "Paid to freelancers" : "Earned so far", paid],
+  ] as const;
 
   return (
     <>
       <div className="stats">
-        <div className="stat">
-          <div className="faint">Wallet balance</div>
-          <strong>{fmtUsdc(usdc)}</strong> <span className="faint">USDC</span>
-        </div>
-        <div className="stat">
-          <div className="faint">You&apos;ve locked in escrow</div>
-          <strong>{fmtUsdc(sum(hired, isOpen))}</strong> <span className="faint">USDC</span>
-        </div>
-        <div className="stat">
-          <div className="faint">Locked for you</div>
-          <strong>{fmtUsdc(sum(working, isOpen))}</strong> <span className="faint">USDC</span>
-        </div>
-        <div className="stat">
-          <div className="faint">Earned so far</div>
-          <strong>{fmtUsdc(earned)}</strong> <span className="faint">USDC</span>
-        </div>
+        {stats.map(([label, value]) => (
+          <div key={label} className="stat">
+            <div className="faint">{label}</div>
+            <strong>{fmtUsdc(value)}</strong> <span className="faint">USDC</span>
+          </div>
+        ))}
       </div>
 
-      <div className="toolbar">
-        <Tabs
-          label="Which jobs to show"
-          value={role}
-          onChange={(r) => {
-            setPicked(r);
-            setFilter("all");
-          }}
-          tabs={[
-            { value: "client", label: "Hiring", count: hired.length },
-            { value: "freelancer", label: "Freelancing", count: working.length },
-          ]}
-        />
-        {all.length > 0 && (
-          <select aria-label="Filter jobs" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
-            {FILTERS.map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label} ({all.filter((r) => matches(f.value, role, r)).length})
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-      {loading ? (
-        <p className="faint">Loading your jobs…</p>
-      ) : !all.length ? (
-        <Empty role={role} />
-      ) : rows.length ? (
-        <JobTable rows={rows} role={role} />
+      {hidden > 0 && (
+        <Notice>
+          This wallet also has {hidden} {hidden === 1 ? "job" : "jobs"} as a {other}. <Link href="/profile/edit#account-type">Change your account type</Link> to see {hidden === 1 ? "it" : "them"}.
+        </Notice>
+      )}
+
+      {mine.isLoading ? (
+        <p className="faint" style={{ marginTop: 32 }}>Loading your jobs…</p>
+      ) : !jobs.length ? (
+        <div style={{ marginTop: 32 }}>
+          <Empty role={role} />
+        </div>
       ) : (
-        <p className="muted">No jobs match this filter.</p>
+        <>
+          <div className="toolbar">
+            <Tabs label="Which jobs to show" value={filter} onChange={setFilter} tabs={FILTERS.map((f) => ({ ...f, count: jobs.filter((r) => matches(f.value, role, r)).length }))} />
+          </div>
+          {rows.length ? <JobTable rows={rows} role={role} /> : <p className="muted">No jobs match this filter.</p>}
+        </>
       )}
     </>
   );
 }
 
 export default function JobsPage() {
-  const { isConnected } = useAccount();
-  const visitor = useIsVisitor();
+  const { role } = useMember();
+  if (role !== "client" && role !== "freelancer") return null; // The gate lets only these two in.
   return (
     <>
       <PageHead
         title="Your work"
-        lead="Every job you're part of, and where the money in each one stands."
+        lead={role === "client" ? "Every job you've posted, and where the money in each one stands." : "Every job you've been hired for, and where the money in each one stands."}
         actions={
-          <Link className="btn" href="/jobs/new">
-            Post a job
-          </Link>
+          role === "client" && (
+            <Link className="btn" href="/jobs/new">
+              Post a job
+            </Link>
+          )
         }
       />
-      {isConnected && <GettingStarted />}
-      {visitor && <WorkGuide />}
-      <RequireDeployment what="see your jobs, balances and earnings">
-        <Dashboard />
-        <div style={{ marginTop: 64 }}>
-          <WorkGuide />
-        </div>
-      </RequireDeployment>
+      <GettingStarted />
+      <Dashboard key={role} role={role} />
+      <div style={{ marginTop: 64 }}>
+        <WorkGuide />
+      </div>
     </>
   );
 }

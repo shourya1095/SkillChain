@@ -1,16 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { useAccount } from "wagmi";
 
 export type GuideStep = { title: string; text: string };
-
-/** True once we know there is no wallet, so pages don't flash the visitor view while one reconnects. */
-export function useIsVisitor() {
-  const { status } = useAccount();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  return mounted && status === "disconnected";
-}
 
 /**
  * A walkthrough the reader drives: steps on the left, a live example on the right that changes with

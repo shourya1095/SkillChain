@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { usePathname } from "next/navigation";
 import { formatEther } from "viem";
-import { useAccount, useBalance, useChains, useReadContract, useSwitchChain } from "wagmi";
+import { useAccount, useBalance, useChains, useDisconnect, useReadContract, useSwitchChain } from "wagmi";
+import { ROLES, rolesFor, useMember } from "@/lib/account";
 import { abis, getDeployment, useDeployment } from "@/lib/contracts";
 import { fmtUsdc, toUsdc } from "@/lib/format";
 import { useTx, type TxStatus } from "@/lib/useTx";
@@ -13,13 +14,14 @@ import { useState, type ReactNode } from "react";
 export function Nav() {
   const path = usePathname() || "/";
   const { address } = useAccount();
+  const { status, role } = useMember();
   const links = [
     { href: "/jobs", label: "Work", match: (p: string) => p === "/jobs" || (p.startsWith("/jobs/") && p !== "/jobs/new") },
     { href: "/jobs/new", label: "Post a job", match: (p: string) => p === "/jobs/new" },
     { href: "/disputes", label: "Jury", match: (p: string) => p.startsWith("/disputes") },
     { href: "/credentials", label: "Credentials", match: (p: string) => p.startsWith("/credentials") },
     { href: address ? `/profile/${address}` : "/profile/edit", label: "Profile", match: (p: string) => p.startsWith("/profile") },
-  ];
+  ].filter((l) => role && rolesFor(l.href).includes(role));
   return (
     <header className="nav">
       <Link href="/" className="brand" aria-label="SkillChain home">
@@ -37,7 +39,14 @@ export function Nav() {
           </Link>
         ))}
       </nav>
-      <Wallet />
+      {status === "out" ? (
+        <div className="nav-auth">
+          <Link href="/login">Log in</Link>
+          <Link href="/login?new=1">Create account</Link>
+        </div>
+      ) : (
+        address && <Wallet />
+      )}
     </header>
   );
 }
@@ -125,6 +134,7 @@ export function WalletButton({ label = "Connect wallet", className = "wallet-btn
 }
 
 function Wallet() {
+  const { disconnect } = useDisconnect();
   const { isConnected, deployment, usdc, gas, gasSymbol, noGas } = useBalances();
   return (
     <div className="wallet">
@@ -146,6 +156,9 @@ function Wallet() {
         </>
       )}
       <WalletButton />
+      <button type="button" className="ghost small hide-sm" onClick={() => disconnect()}>
+        Log out
+      </button>
     </div>
   );
 }
@@ -153,7 +166,8 @@ function Wallet() {
 export { fmtGas };
 
 /** Offers to switch the wallet to a chain where SkillChain is deployed (MetaMask adds Amoy if it's missing). */
-function SwitchChain({ chainId }: { chainId: number }) {
+export function SwitchChain() {
+  const { chainId } = useDeployment();
   const chains = useChains();
   const { switchChain, isPending, error } = useSwitchChain();
   const target = chains.find((c) => getDeployment(c.id));
@@ -173,27 +187,25 @@ function SwitchChain({ chainId }: { chainId: number }) {
   );
 }
 
-/**
- * Renders children only when SkillChain is deployed on the current chain. Unless `readOnly` is set,
- * a connected wallet is required too (read-only pages use the default chain when disconnected).
- */
-export function RequireDeployment({ children, readOnly = false, what }: { children: ReactNode; readOnly?: boolean; what?: string }) {
-  const { isConnected } = useAccount();
-  const { chainId, deployment } = useDeployment();
-  if (!isConnected && !readOnly) return <ConnectBar what={what} />;
-  if (!deployment) return <SwitchChain chainId={chainId} />;
-  return <>{children}</>;
+/** Back to where this account starts. Jobs and cases are opened by every account type. */
+export function BackLink() {
+  const { role } = useMember();
+  if (!role) return null;
+  return (
+    <Link href={ROLES[role].home} className="faint">
+      {role === "juror" ? "Jury" : "Your work"}
+    </Link>
+  );
 }
 
-/** Asks for a wallet without taking over the page. */
-export function ConnectBar({ what = "continue" }: { what?: string }) {
+export function AccountError({ retry }: { retry: () => void }) {
   return (
-    <div className="panel spread">
-      <div>
-        <h3>Connect your wallet to {what}</h3>
-        <p className="muted" style={{ margin: "4px 0 0" }}>MetaMask or any browser wallet works. Connecting is free and doesn&apos;t move any money.</p>
-      </div>
-      <WalletButton className="" />
+    <div>
+      <h3>Couldn&apos;t load your account</h3>
+      <p className="muted" style={{ margin: "6px 0 16px" }}>The network may be slow. Nothing has changed on your account.</p>
+      <button type="button" onClick={retry}>
+        Try again
+      </button>
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { abis, useDeployment } from "@/lib/contracts";
 import { errMsg, fmtDate, fmtUsdc, sameAddr, short, toUsdc } from "@/lib/format";
 import { fetchJson, ipfsUrl, uploadJson, type Portfolio } from "@/lib/ipfs";
 import { preflight, WALLET_HINT, withSlowHint } from "@/lib/preflight";
-import { Notice, RequireDeployment, WalletButton } from "@/components/ui";
+import { Notice } from "@/components/ui";
 import { EscrowRail } from "@/components/EscrowRail";
 
 type Row = { title: string; amount: string; due: string };
@@ -166,7 +166,7 @@ function NewJob() {
   const router = useRouter();
   const config = useConfig();
   const qc = useQueryClient();
-  const { address, isConnected } = useAccount();
+  const { address } = useAccount();
   const { deployment } = useDeployment();
   const d = deployment!;
 
@@ -212,7 +212,7 @@ function NewJob() {
     window.scrollTo({ top: 0 });
   };
 
-  const balance = useReadContract({ address: d.USDC, abi: abis.usdc, functionName: "balanceOf", args: [address!], query: { enabled: !!address } });
+  const balance = useReadContract({ address: d.USDC, abi: abis.usdc, functionName: "balanceOf", args: [address!] });
   const fee = useReadContract({ address: d.SkillEscrow, abi: abis.escrow, functionName: "feeBps" });
   const amountOf = (r: Row) => {
     try {
@@ -223,7 +223,7 @@ function NewJob() {
   };
   const total = draft.rows.reduce((s, r) => s + amountOf(r), 0n);
   const feeAmount = fee.data === undefined ? undefined : (total * BigInt(fee.data)) / 10_000n;
-  const short_ = isConnected && balance.data !== undefined && balance.data < total;
+  const short_ = balance.data !== undefined && balance.data < total;
   const name = (r: Row, i: number) => r.title.trim() || `Milestone ${i + 1}`;
   const rail = draft.rows.map((r) => ({ amount: amountOf(r) || 1n, status: 0 }));
   const phaseState = (n: number) => (failedAt === n ? "failed" : phase > n ? "done" : phase === n ? "active" : "");
@@ -489,11 +489,9 @@ function NewJob() {
               <div className="faint">You lock today</div>
               <strong className="total num">{fmtUsdc(total)} USDC</strong>
               <EscrowRail milestones={rail} size="lg" />
-              {isConnected && (
-                <p className="faint" style={{ margin: "14px 0 0" }}>
-                  Your balance is {fmtUsdc(balance.data)} USDC.
-                </p>
-              )}
+              <p className="faint" style={{ margin: "14px 0 0" }}>
+                Your balance is {fmtUsdc(balance.data)} USDC.
+              </p>
               <ol className="steps" style={{ margin: "20px 0 8px" }}>
                 <li className={phaseState(1)}>
                   Save the job description
@@ -508,16 +506,9 @@ function NewJob() {
                   <span className="faint">The freelancer can see the money is there.</span>
                 </li>
               </ol>
-              {isConnected ? (
-                <button type="submit" className="solid" disabled={busy || short_}>
-                  {busy ? "Working…" : short_ ? "Not enough USDC" : "Fund and post job"}
-                </button>
-              ) : (
-                <>
-                  <WalletButton className="solid" label="Connect wallet to post" />
-                  <p className="faint" style={{ margin: "10px 0 0" }}>Your draft is saved in this browser.</p>
-                </>
-              )}
+              <button type="submit" className="solid" disabled={busy || short_}>
+                {busy ? "Working…" : short_ ? "Not enough USDC" : "Fund and post job"}
+              </button>
               {short_ && d.usdcIsMock && <p className="faint" style={{ margin: "10px 0 0" }}>Use the +1,000 button at the top to mint test USDC.</p>}
               {status && <Notice kind={status.kind}>{status.text}</Notice>}
             </div>
@@ -541,9 +532,5 @@ function NewJob() {
 }
 
 export default function NewJobPage() {
-  return (
-    <RequireDeployment readOnly>
-      <NewJob />
-    </RequireDeployment>
-  );
+  return <NewJob />;
 }

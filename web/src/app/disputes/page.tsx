@@ -5,7 +5,7 @@ import { useAccount, useReadContract, useReadContracts } from "wagmi";
 import { abis, Vote, useDeployment } from "@/lib/contracts";
 import { fmtSpan, fmtTime, fmtUsdc, toUsdc } from "@/lib/format";
 import { useTx } from "@/lib/useTx";
-import { Badge, ConnectBar, PageHead, RequireDeployment, Status, Tabs } from "@/components/ui";
+import { Badge, PageHead, Status, Tabs } from "@/components/ui";
 import { JobTitle } from "@/components/JobTitle";
 import { JuryGuide } from "@/components/guides";
 
@@ -167,7 +167,7 @@ function Jury() {
   const { address } = useAccount();
   const { deployment } = useDeployment();
   const t = useTerms();
-  const mine = useReadContract({ address: deployment!.DisputeResolver, abi: abis.resolver, functionName: "disputesOfJuror", args: [address!], query: { enabled: !!address } });
+  const mine = useReadContract({ address: deployment!.DisputeResolver, abi: abis.resolver, functionName: "disputesOfJuror", args: [address!] });
   const myIds = [...(mine.data || [])].reverse();
   const recent = Array.from({ length: Math.min(t.count, 15) }, (_, i) => BigInt(t.count - i));
   const [picked, setPicked] = useState<"mine" | "all" | null>(null);
@@ -185,8 +185,7 @@ function Jury() {
           <div><dt>Jurors in the pool</dt><dd>{String(t.pool ?? "–")}</dd></div>
         </dl>
       </PageHead>
-      {!address && <JuryGuide />}
-      <div className={address ? "split" : ""}>
+      <div className="split">
         <div>
           <div className="toolbar" style={{ marginTop: 0 }}>
             <Tabs
@@ -194,8 +193,8 @@ function Jury() {
               value={tab}
               onChange={setPicked}
               tabs={[
-                ...(address ? [{ value: "mine" as const, label: "Your cases", count: myIds.length }] : []),
-                { value: "all" as const, label: "Recent cases", count: recent.length },
+                { value: "mine", label: "Your cases", count: myIds.length },
+                { value: "all", label: "Recent cases", count: recent.length },
               ]}
             />
           </div>
@@ -210,21 +209,15 @@ function Jury() {
             </div>
           )}
         </div>
-        {address ? <StakePanel minStake={t.minStake} /> : <div style={{ marginTop: 32 }}><ConnectBar what="stake and vote on cases" /></div>}
+        <StakePanel minStake={t.minStake} />
       </div>
-      {address && (
-        <div style={{ marginTop: 56 }}>
-          <JuryGuide />
-        </div>
-      )}
+      <div style={{ marginTop: 56 }}>
+        <JuryGuide />
+      </div>
     </>
   );
 }
 
 export default function DisputesPage() {
-  return (
-    <RequireDeployment readOnly>
-      <Jury />
-    </RequireDeployment>
-  );
+  return <Jury />;
 }

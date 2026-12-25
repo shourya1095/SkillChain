@@ -8,7 +8,7 @@ import { abis, MilestoneStatus, useDeployment, type Deployment } from "@/lib/con
 import { fmtTime, fmtUsdc, sameAddr, short } from "@/lib/format";
 import { ipfsUrl, uploadFile } from "@/lib/ipfs";
 import { useTx } from "@/lib/useTx";
-import { Badge, Notice, RequireDeployment, Status } from "@/components/ui";
+import { BackLink, Badge, Notice, Status } from "@/components/ui";
 import { EscrowRail, RailLegend, statusLabel, statusTone } from "@/components/EscrowRail";
 import { useJobMeta } from "@/components/JobTitle";
 
@@ -180,7 +180,7 @@ function JobView({ id }: { id: bigint }) {
   return (
     <>
       <div className="page-head">
-        <Link href="/jobs" className="faint">Your work</Link>
+        <BackLink />
         <h1 style={{ marginTop: 6 }}>{meta.data?.title || `Job #${id}`}</h1>
         {meta.data?.skills?.length ? (
           <div className="chips" style={{ marginTop: 12 }}>
@@ -248,9 +248,5 @@ function JobView({ id }: { id: bigint }) {
 
 export default function JobPage() {
   const { id } = useParams<{ id: string }>();
-  return (
-    <RequireDeployment>
-      <JobView id={BigInt(id)} />
-    </RequireDeployment>
-  );
+  return <JobView id={BigInt(id)} />;
 }

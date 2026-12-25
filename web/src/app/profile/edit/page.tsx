@@ -6,9 +6,9 @@ import { abis, useDeployment } from "@/lib/contracts";
 import { LINK_LABELS } from "@/lib/format";
 import { fetchJson, ipfsUrl, uploadFile, uploadJson, type Portfolio } from "@/lib/ipfs";
 import { useTx } from "@/lib/useTx";
-import { useIsVisitor } from "@/components/Guide";
+import { RolePicker } from "@/components/RolePicker";
 import { ProfileGuide } from "@/components/guides";
-import { Card, Notice, PageHead, RequireDeployment, Status } from "@/components/ui";
+import { Card, Notice, PageHead, Status } from "@/components/ui";
 
 type Project = Portfolio["projects"][number];
 
@@ -115,6 +115,9 @@ function Editor() {
   return (
     <div className="split">
       <div>
+      <Card title="Account type" id="account-type">
+        <RolePicker legend="Decides which pages you see. A change takes effect when you publish." value={pf.role} onChange={(role) => set({ role })} />
+      </Card>
       <Card title="About you" id="step-about">
         <div className="stack">
           <ImageInput value={pf.avatar} onChange={(avatar) => set({ avatar })} label={pf.avatar ? "Change photo" : "Upload photo"} />
@@ -213,14 +216,13 @@ function Editor() {
 }
 
 export default function EditProfilePage() {
-  const visitor = useIsVisitor();
   return (
     <>
       <PageHead title="Your portfolio" lead="Stored on IPFS and linked to your wallet on-chain, so nobody can change it but you." />
-      {visitor && <ProfileGuide />}
-      <RequireDeployment what="build your portfolio">
-        <Editor />
-      </RequireDeployment>
+      <Editor />
+      <div style={{ marginTop: 56 }}>
+        <ProfileGuide />
+      </div>
     </>
   );
 }
