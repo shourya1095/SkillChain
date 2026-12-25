@@ -74,63 +74,6 @@ export function WorkGuide() {
   );
 }
 
-/** Post a job, before a wallet is connected: the job card fills in as the steps go by. */
-export function PostJobGuide() {
-  const [step, setStep] = useState(0);
-  const [parts, setParts] = useState(3);
-  const amounts = parts === 1 ? [900] : parts === 2 ? [400, 500] : [200, 300, 400];
-  const story = [
-    "Say what needs doing and what counts as finished. If there's ever a dispute, jurors read this first.",
-    "You already know who you're hiring. Ask them for their wallet address, since that's where the money goes.",
-    parts === 1 ? "One milestone means one big payment at the end. Splitting the job is safer for both of you." : "Smaller milestones mean less money at risk at any moment. Try a different split.",
-    "Your wallet asks you twice: once to allow the amount, once to lock it. Then the job is live.",
-  ];
-  return (
-    <Guide
-      id="post"
-      title="Four steps to a funded job"
-      intro="Posting a job creates an agreement that holds the budget for you. The freelancer can see the money is there, and it only moves one milestone at a time."
-      steps={[
-        { title: "Describe the work", text: "A title, what's included and the skills needed." },
-        { title: "Add your freelancer", text: "Paste their wallet address." },
-        { title: "Split it into milestones", text: "Give each part an amount and a due date." },
-        { title: "Lock the budget", text: "Confirm in your wallet." },
-      ]}
-      step={step}
-      onStep={setStep}
-    >
-      <div>
-        <strong className="draft-title">Coffee shop website</strong>
-        <p className="muted" style={{ margin: "4px 0 0" }}>Five pages, mobile friendly, with an online menu the owner can edit.</p>
-      </div>
-      <div className={`draft-line ${step >= 1 ? "in" : ""}`}>
-        <span className="faint">Freelancer</span>
-        <span className="mono">{step >= 1 ? "0x7099…79C8" : "Not added yet"}</span>
-      </div>
-      <div className={`draft-line ${step >= 2 ? "in" : ""}`}>
-        <span className="faint">Budget</span>
-        <span className="num">{step >= 2 ? `900 USDC in ${parts} ${parts === 1 ? "milestone" : "milestones"}` : "Not split yet"}</span>
-      </div>
-      <div className={step === 3 ? "" : "rail-draft"}>
-        <EscrowRail milestones={(step >= 2 ? amounts : [900]).map((a) => ({ amount: usdc(a), status: 0 }))} size="lg" />
-      </div>
-      {step === 2 && (
-        <Choices
-          label="Number of milestones"
-          value={parts}
-          onChange={setParts}
-          options={[
-            { value: 1, label: "1 milestone" },
-            { value: 2, label: "2 milestones" },
-            { value: 3, label: "3 milestones" },
-          ]}
-        />
-      )}
-      <p className="guide-story">{story[step]}</p>
-    </Guide>
-  );
-}
-
 type Side = "client" | "freelancer";
 const CASES: { title: string; agreed: string; delivered: string; complaint: string; others: [Side, Side]; why: string }[] = [
   {

@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAccount, useReadContract } from "wagmi";
 import { abis, useDeployment } from "@/lib/contracts";
+import { LINK_LABELS } from "@/lib/format";
 import { fetchJson, ipfsUrl, uploadFile, uploadJson, type Portfolio } from "@/lib/ipfs";
 import { useTx } from "@/lib/useTx";
-import { FormProgress, useIsVisitor } from "@/components/Guide";
+import { useIsVisitor } from "@/components/Guide";
 import { ProfileGuide } from "@/components/guides";
 import { Card, Notice, PageHead, RequireDeployment, Status } from "@/components/ui";
 
@@ -96,17 +97,24 @@ function Editor() {
     if (ok) router.push(`/profile/${address}`);
   }
 
+  const checks = [
+    { label: "Name", done: !!pf.name.trim(), target: "step-about" },
+    { label: "Photo", done: !!pf.avatar, target: "step-about" },
+    { label: "Headline", done: !!pf.headline?.trim(), target: "step-about" },
+    { label: "Bio", done: !!pf.bio?.trim(), target: "step-about" },
+    { label: "Skills", done: !!skills.trim(), target: "step-skills" },
+    { label: "A past project", done: pf.projects.some((p) => p.title.trim()), target: "step-projects" },
+  ];
+  const percent = Math.round((checks.filter((c) => c.done).length / checks.length) * 100);
+  const jump = (target: string) => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(target)?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  };
+
   if (!loaded) return <p className="muted">Loading your current portfolio…</p>;
   return (
-    <>
-      <FormProgress
-        steps={[
-          { label: "Introduce yourself", hint: "Name and headline", done: !!pf.name.trim() && !!pf.headline?.trim(), target: "step-about" },
-          { label: "List your skills", hint: "What you want to be hired for", done: !!skills.trim(), target: "step-skills" },
-          { label: "Show past work", hint: "One good project is enough", done: pf.projects.some((p) => p.title.trim()), target: "step-projects" },
-          { label: "Publish", hint: "Confirm once in your wallet", done: false, target: "step-publish" },
-        ]}
-      />
+    <div className="split">
+      <div>
       <Card title="About you" id="step-about">
         <div className="stack">
           <ImageInput value={pf.avatar} onChange={(avatar) => set({ avatar })} label={pf.avatar ? "Change photo" : "Upload photo"} />
@@ -130,7 +138,7 @@ function Editor() {
           <div className="grid">
             {(["website", "github", "linkedin"] as const).map((k) => (
               <label key={k}>
-                {k[0].toUpperCase() + k.slice(1)}
+                {LINK_LABELS[k]}
                 <input value={pf.links[k] || ""} onChange={(e) => set({ links: { ...pf.links, [k]: e.target.value } })} placeholder="https://" />
               </label>
             ))}
@@ -155,14 +163,52 @@ function Editor() {
           </div>
         ))}
       </Card>
-      <div id="step-publish" className="row panel" style={{ justifyContent: "space-between" }}>
-        <span className="muted">Publishing uploads a new version to IPFS and points your wallet at it in one transaction.</span>
-        <button disabled={busy} onClick={publish}>
-          {busy ? "Publishing…" : "Publish portfolio"}
-        </button>
       </div>
-      <Status status={status} />
-    </>
+      <aside className="sticky">
+        <div className="panel">
+          <div className="spread">
+            <h3>Profile strength</h3>
+            <strong className="num">{percent}%</strong>
+          </div>
+          <div className="meter" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Profile strength">
+            <i style={{ width: `${percent}%` }} />
+          </div>
+          <ul className="todo">
+            {checks.map((c) => (
+              <li key={c.label} className={c.done ? "done" : ""}>
+                <button type="button" onClick={() => jump(c.target)}>
+                  <span className="tick" aria-hidden>{c.done ? "✓" : ""}</span>
+                  {c.label}
+                  <span className="sr">{c.done ? " done" : " missing"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button className="solid" disabled={busy} onClick={publish}>
+            {busy ? "Publishing…" : "Publish portfolio"}
+          </button>
+          <p className="faint" style={{ margin: "10px 0 0" }}>Saves to IPFS and links it to your wallet in one transaction.</p>
+          <Status status={status} />
+        </div>
+        <div className="panel">
+          <div className="faint" style={{ marginBottom: 12 }}>What clients see</div>
+          <div className="row" style={{ flexWrap: "nowrap" }}>
+            {pf.avatar ? <img className="avatar small" src={ipfsUrl(pf.avatar)} alt="" /> : <span className="avatar small" aria-hidden>{(pf.name || "?")[0].toUpperCase()}</span>}
+            <div style={{ minWidth: 0 }}>
+              <strong>{pf.name || "Your name"}</strong>
+              <div className="muted">{pf.headline || "Your headline"}</div>
+            </div>
+          </div>
+          {skills.trim() && (
+            <div className="chips" style={{ marginTop: 14 }}>
+              {skills.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6).map((s, i) => (
+                <span key={i} className="chip">{s}</span>
+              ))}
+            </div>
+          )}
+        </div>
+      </aside>
+    </div>
   );
 }
 
@@ -172,7 +218,7 @@ export default function EditProfilePage() {
     <>
       <PageHead title="Your portfolio" lead="Stored on IPFS and linked to your wallet on-chain, so nobody can change it but you." />
       {visitor && <ProfileGuide />}
-      <RequireDeployment>
+      <RequireDeployment what="build your portfolio">
         <Editor />
       </RequireDeployment>
     </>

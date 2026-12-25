@@ -109,34 +109,3 @@ export function Choices<T extends string | number>({ label, options, value, onCh
     </div>
   );
 }
-
-/** Live progress through a real form. Each step jumps to its section. */
-export function FormProgress({ steps }: { steps: { label: string; hint: string; done: boolean; target: string }[] }) {
-  const done = steps.filter((s) => s.done).length;
-  const next = steps.findIndex((s) => !s.done);
-  const go = (target: string) => {
-    const el = document.getElementById(target);
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
-    const field = el?.querySelector<HTMLElement>("input:not([hidden]), textarea") ?? el?.querySelector<HTMLElement>("button");
-    field?.focus({ preventScroll: true });
-  };
-  return (
-    <nav className="form-progress" aria-label={`Progress: ${done} of ${steps.length} done`}>
-      <ol>
-        {steps.map((s, i) => (
-          <li key={s.label} className={s.done ? "done" : i === next ? "active" : ""}>
-            <button type="button" onClick={() => go(s.target)} aria-current={i === next ? "step" : undefined}>
-              <span className="bar" aria-hidden />
-              <strong>
-                {s.done ? "✓ " : ""}
-                {s.label}
-              </strong>
-              <span className="faint">{s.hint}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </nav>
-  );
-}

@@ -8,7 +8,7 @@ import { abis, getDeployment, useDeployment } from "@/lib/contracts";
 import { fmtUsdc, toUsdc } from "@/lib/format";
 import { useTx, type TxStatus } from "@/lib/useTx";
 import { FAUCET_URL } from "@/lib/preflight";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 export function Nav() {
   const path = usePathname() || "/";
@@ -177,21 +177,56 @@ function SwitchChain({ chainId }: { chainId: number }) {
  * Renders children only when SkillChain is deployed on the current chain. Unless `readOnly` is set,
  * a connected wallet is required too (read-only pages use the default chain when disconnected).
  */
-export function RequireDeployment({ children, readOnly = false }: { children: ReactNode; readOnly?: boolean }) {
+export function RequireDeployment({ children, readOnly = false, what }: { children: ReactNode; readOnly?: boolean; what?: string }) {
   const { isConnected } = useAccount();
   const { chainId, deployment } = useDeployment();
-  if (!isConnected && !readOnly)
-    return (
-      <div className="panel">
-        <h3>Connect your wallet</h3>
-        <p className="muted" style={{ marginTop: 6 }}>
-          SkillChain runs on your wallet. Connect MetaMask or another browser wallet to continue.
-        </p>
-        <WalletButton className="" />
-      </div>
-    );
+  if (!isConnected && !readOnly) return <ConnectBar what={what} />;
   if (!deployment) return <SwitchChain chainId={chainId} />;
   return <>{children}</>;
+}
+
+/** Asks for a wallet without taking over the page. */
+export function ConnectBar({ what = "continue" }: { what?: string }) {
+  return (
+    <div className="panel spread">
+      <div>
+        <h3>Connect your wallet to {what}</h3>
+        <p className="muted" style={{ margin: "4px 0 0" }}>MetaMask or any browser wallet works. Connecting is free and doesn&apos;t move any money.</p>
+      </div>
+      <WalletButton className="" />
+    </div>
+  );
+}
+
+export function Tabs<T extends string>({ label, tabs, value, onChange }: { label: string; tabs: { value: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="tabs" role="group" aria-label={label}>
+      {tabs.map((t) => (
+        <button key={t.value} type="button" aria-pressed={t.value === value} onClick={() => onChange(t.value)}>
+          {t.label}
+          {t.count !== undefined && <span className="num">{t.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function CopyButton({ text, label = "Copy", className = "small" }: { text: string; label?: string; className?: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard access can be refused. The text is on screen to copy by hand.
+    }
+  };
+  return (
+    <button type="button" className={className} onClick={copy}>
+      {copied ? "Copied" : label}
+    </button>
+  );
 }
 
 export function Notice({ children, kind = "info" }: { children: ReactNode; kind?: "info" | "ok" | "error" }) {
@@ -221,7 +256,7 @@ export function Card({ children, title, actions, id }: { children: ReactNode; ti
   );
 }
 
-export function PageHead({ title, lead, actions }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode }) {
+export function PageHead({ title, lead, actions, children }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
     <div className="page-head">
       <div className="row">
@@ -231,6 +266,7 @@ export function PageHead({ title, lead, actions }: { title: ReactNode; lead?: Re
         </div>
         {actions}
       </div>
+      {children}
     </div>
   );
 }

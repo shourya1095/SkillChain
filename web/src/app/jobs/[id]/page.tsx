@@ -182,7 +182,6 @@ function JobView({ id }: { id: bigint }) {
       <div className="page-head">
         <Link href="/jobs" className="faint">Your work</Link>
         <h1 style={{ marginTop: 6 }}>{meta.data?.title || `Job #${id}`}</h1>
-        {meta.data?.description && <p className="lead">{meta.data.description}</p>}
         {meta.data?.skills?.length ? (
           <div className="chips" style={{ marginTop: 12 }}>
             {meta.data.skills.map((s) => (
@@ -194,6 +193,12 @@ function JobView({ id }: { id: bigint }) {
 
       <div className="split">
         <div>
+          {meta.data?.description && (
+            <section style={{ marginBottom: 36 }}>
+              <h2 style={{ marginBottom: 12 }}>About this job</h2>
+              <p style={{ whiteSpace: "pre-wrap" }}>{meta.data.description}</p>
+            </section>
+          )}
           <div className="panel-head">
             <h2>Milestones</h2>
           </div>

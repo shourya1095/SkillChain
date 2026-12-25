@@ -3,38 +3,37 @@ import { useState } from "react";
 import { isAddress, type Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { abis, useDeployment } from "@/lib/contracts";
-import { fmtTime, short } from "@/lib/format";
 import { useTx } from "@/lib/useTx";
-import { Badge, Card, Notice, PageHead, RequireDeployment, Status } from "@/components/ui";
+import { Badge, Card, ConnectBar, CopyButton, Notice, PageHead, RequireDeployment, Status } from "@/components/ui";
+import { Certificate, useCredentials } from "@/components/Credentials";
 import { CredentialGuide } from "@/components/guides";
-import { CredentialList } from "@/components/Credentials";
 
+/** Anyone can check a credential, so this works without a wallet. */
 function Verify() {
   const { deployment } = useDeployment();
   const d = deployment!;
   const [input, setInput] = useState("");
   const [id, setId] = useState<bigint | null>(null);
-  const valid = useReadContract({ address: d.SkillChain, abi: abis.skillChain, functionName: "verifyCredential", args: [id ?? 0n], query: { enabled: id !== null } });
-  const cred = useReadContract({ address: d.SkillChain, abi: abis.skillChain, functionName: "getCredential", args: [id ?? 0n], query: { enabled: id !== null } });
+  const read = { address: d.SkillChain, abi: abis.skillChain, args: [id ?? 0n], query: { enabled: id !== null } } as const;
+  const valid = useReadContract({ ...read, functionName: "verifyCredential" });
+  const cred = useReadContract({ ...read, functionName: "getCredential" });
+  const missing = cred.isError && /not found/i.test(cred.error.message);
   return (
-    <Card title="Verify a credential">
-      <div className="row">
-        <input style={{ width: 200 }} placeholder="Credential ID" value={input} onChange={(e) => setInput(e.target.value.replace(/\D/g, ""))} />
-        <button disabled={!input} onClick={() => setId(BigInt(input))}>
-          Verify
-        </button>
+    <div className="verify">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (input) setId(BigInt(input));
+        }}
+      >
+        <input inputMode="numeric" aria-label="Credential ID" placeholder="Credential ID, for example 12" value={input} onChange={(e) => setInput(e.target.value.replace(/\D/g, ""))} />
+        <button disabled={!input || cred.isFetching}>{cred.isFetching ? "Checking…" : "Check"}</button>
+      </form>
+      <div aria-live="polite">
+        {id !== null && cred.isError && <Notice kind="error">{missing ? `There is no credential #${id}.` : "Couldn't reach the network to check this. Try again in a moment."}</Notice>}
+        {id !== null && cred.data && <Certificate cred={cred.data} valid={valid.data} showHolder />}
       </div>
-      {id !== null && cred.isError && <Notice kind="error">No credential #{String(id)}.</Notice>}
-      {id !== null && cred.data && (
-        <Notice kind={valid.data ? "ok" : "error"}>
-          <strong>
-            #{String(id)} {cred.data.skill}: {valid.data ? "valid" : cred.data.revoked ? "revoked" : "issuer no longer approved"}
-          </strong>
-          <br />
-          Held by <span className="mono">{short(cred.data.holder)}</span>, issued by <span className="mono">{short(cred.data.issuer)}</span> on {fmtTime(cred.data.issuedAt)}.
-        </Notice>
-      )}
-    </Card>
+    </div>
   );
 }
 
@@ -49,7 +48,7 @@ function Issue() {
     <Card title="Issue a credential" actions={<Badge tone="paid">Approved issuer</Badge>}>
       <div className="stack">
         <label>
-          Holder address
+          Holder&apos;s wallet address
           <input className="mono" value={holder} onChange={(e) => setHolder(e.target.value.trim())} placeholder="0x…" />
         </label>
         <label>
@@ -57,13 +56,14 @@ function Issue() {
           <input value={skill} onChange={(e) => setSkill(e.target.value)} placeholder="Solidity" />
         </label>
         <label>
-          Certificate link (optional, e.g. ipfs://…)
+          Certificate link
+          <span className="hint">Optional, for example ipfs://…</span>
           <input value={uri} onChange={(e) => setUri(e.target.value)} />
         </label>
         <div>
           <button
-            disabled={busy || !isAddress(holder) || !skill}
-            onClick={() => run([{ label: "Issue", args: { address: d.SkillChain, abi: abis.skillChain, functionName: "issueCredential", args: [holder as Address, skill, uri] } }], "Credential issued.")}
+            disabled={busy || !isAddress(holder) || !skill.trim()}
+            onClick={() => run([{ label: "Issue", args: { address: d.SkillChain, abi: abis.skillChain, functionName: "issueCredential", args: [holder as Address, skill.trim(), uri] } }], "Credential issued.")}
           >
             Issue credential
           </button>
@@ -74,63 +74,77 @@ function Issue() {
   );
 }
 
-/** Issuers need the holder's address, so make it one click to hand over. */
-function ShareAddress({ address }: { address: Address }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(address);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard access can be refused. The address is on screen to copy by hand.
-    }
-  };
+function Mine({ address }: { address: Address }) {
+  const { deployment } = useDeployment();
+  const d = deployment!;
+  const isIssuer = useReadContract({ address: d.SkillChain, abi: abis.skillChain, functionName: "isIssuer", args: [address] });
+  const { rows, loading } = useCredentials(address);
+  const { run, status } = useTx();
   return (
-    <div className="empty" style={{ marginTop: 20 }}>
-      <h3>Get a new credential</h3>
-      <p className="muted">Send this address to an approved issuer along with proof of your skill. Once they issue it, it appears here.</p>
-      <div className="row">
-        <span className="mono">{address}</span>
-        <button className="small" onClick={copy}>
-          {copied ? "Copied" : "Copy address"}
-        </button>
+    <div className="split">
+      <div>
+        <h2 style={{ marginBottom: 16 }}>Your credentials</h2>
+        {loading ? (
+          <p className="faint">Loading…</p>
+        ) : rows.length ? (
+          <div className="stack">
+            {rows.map(({ id, cred, valid }) =>
+              cred ? (
+                <Certificate
+                  key={String(id)}
+                  cred={cred}
+                  valid={valid}
+                  onRevoke={
+                    !cred.revoked && cred.issuer === address
+                      ? () => run([{ label: "Revoke", args: { address: d.SkillChain, abi: abis.skillChain, functionName: "revokeCredential", args: [id] } }], "Revoked.")
+                      : undefined
+                  }
+                />
+              ) : null
+            )}
+          </div>
+        ) : (
+          <div className="empty">
+            <h3>No credentials yet</h3>
+            <p className="muted" style={{ marginBottom: 0 }}>Once an approved issuer signs one for you, it appears here and on your public profile.</p>
+          </div>
+        )}
+        <Status status={status} />
+        {isIssuer.data && (
+          <div style={{ marginTop: 32 }}>
+            <Issue />
+          </div>
+        )}
       </div>
+      <aside className="panel">
+        <h3>Get a new credential</h3>
+        <p className="muted" style={{ marginTop: 8 }}>Send an approved issuer proof of your skill and this address.</p>
+        <p className="mono address-box">{address}</p>
+        <CopyButton text={address} label="Copy address" />
+      </aside>
     </div>
   );
 }
 
 function Credentials() {
   const { address } = useAccount();
-  const { deployment } = useDeployment();
-  const d = deployment!;
-  const isIssuer = useReadContract({ address: d.SkillChain, abi: abis.skillChain, functionName: "isIssuer", args: [address!] });
-  const { run, status } = useTx();
   return (
     <>
-      <Verify />
-      {isIssuer.data && <Issue />}
-      <Card title="Your credentials">
-        <CredentialList
-          holder={address!}
-          revoker={address}
-          onRevoke={(id) => run([{ label: "Revoke", args: { address: d.SkillChain, abi: abis.skillChain, functionName: "revokeCredential", args: [id] } }], "Revoked.")}
-        />
-        <Status status={status} />
-        <ShareAddress address={address!} />
-      </Card>
+      {address ? <Mine address={address} /> : <ConnectBar what="see the credentials you hold" />}
+      <div style={{ marginTop: 56 }}>
+        <CredentialGuide />
+      </div>
     </>
   );
 }
 
 export default function CredentialsPage() {
   return (
-    <>
-      <PageHead title="Credentials" lead="Skill credentials issued on-chain by approved issuers. They show on each freelancer's profile." />
-      <CredentialGuide />
-      <RequireDeployment>
-        <Credentials />
-      </RequireDeployment>
-    </>
+    <RequireDeployment readOnly>
+      <PageHead title="Credentials" lead="Skill certificates signed by approved issuers. Anyone can check one, without an account or a wallet.">
+        <Verify />
+      </PageHead>
+      <Credentials />
+    </RequireDeployment>
   );
 }
