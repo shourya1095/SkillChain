@@ -6,6 +6,7 @@ import { abis, useDeployment } from "@/lib/contracts";
 import { fmtTime, short } from "@/lib/format";
 import { useTx } from "@/lib/useTx";
 import { Badge, Card, Notice, PageHead, RequireDeployment, Status } from "@/components/ui";
+import { CredentialGuide } from "@/components/guides";
 import { CredentialList } from "@/components/Credentials";
 
 function Verify() {
@@ -73,6 +74,32 @@ function Issue() {
   );
 }
 
+/** Issuers need the holder's address, so make it one click to hand over. */
+function ShareAddress({ address }: { address: Address }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard access can be refused. The address is on screen to copy by hand.
+    }
+  };
+  return (
+    <div className="empty" style={{ marginTop: 20 }}>
+      <h3>Get a new credential</h3>
+      <p className="muted">Send this address to an approved issuer along with proof of your skill. Once they issue it, it appears here.</p>
+      <div className="row">
+        <span className="mono">{address}</span>
+        <button className="small" onClick={copy}>
+          {copied ? "Copied" : "Copy address"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Credentials() {
   const { address } = useAccount();
   const { deployment } = useDeployment();
@@ -90,6 +117,7 @@ function Credentials() {
           onRevoke={(id) => run([{ label: "Revoke", args: { address: d.SkillChain, abi: abis.skillChain, functionName: "revokeCredential", args: [id] } }], "Revoked.")}
         />
         <Status status={status} />
+        <ShareAddress address={address!} />
       </Card>
     </>
   );
@@ -99,6 +127,7 @@ export default function CredentialsPage() {
   return (
     <>
       <PageHead title="Credentials" lead="Skill credentials issued on-chain by approved issuers. They show on each freelancer's profile." />
+      <CredentialGuide />
       <RequireDeployment>
         <Credentials />
       </RequireDeployment>

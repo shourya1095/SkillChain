@@ -5,6 +5,8 @@ import { useAccount, useReadContract } from "wagmi";
 import { abis, useDeployment } from "@/lib/contracts";
 import { fetchJson, ipfsUrl, uploadFile, uploadJson, type Portfolio } from "@/lib/ipfs";
 import { useTx } from "@/lib/useTx";
+import { FormProgress, useIsVisitor } from "@/components/Guide";
+import { ProfileGuide } from "@/components/guides";
 import { Card, Notice, PageHead, RequireDeployment, Status } from "@/components/ui";
 
 type Project = Portfolio["projects"][number];
@@ -97,7 +99,15 @@ function Editor() {
   if (!loaded) return <p className="muted">Loading your current portfolio…</p>;
   return (
     <>
-      <Card title="About you">
+      <FormProgress
+        steps={[
+          { label: "Introduce yourself", hint: "Name and headline", done: !!pf.name.trim() && !!pf.headline?.trim(), target: "step-about" },
+          { label: "List your skills", hint: "What you want to be hired for", done: !!skills.trim(), target: "step-skills" },
+          { label: "Show past work", hint: "One good project is enough", done: pf.projects.some((p) => p.title.trim()), target: "step-projects" },
+          { label: "Publish", hint: "Confirm once in your wallet", done: false, target: "step-publish" },
+        ]}
+      />
+      <Card title="About you" id="step-about">
         <div className="stack">
           <ImageInput value={pf.avatar} onChange={(avatar) => set({ avatar })} label={pf.avatar ? "Change photo" : "Upload photo"} />
           <label>
@@ -112,7 +122,7 @@ function Editor() {
             Bio
             <textarea value={pf.bio} onChange={(e) => set({ bio: e.target.value })} />
           </label>
-          <label>
+          <label id="step-skills">
             Skills
             <span className="hint">Comma separated</span>
             <input value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="Solidity, React, Node.js" />
@@ -127,7 +137,7 @@ function Editor() {
           </div>
         </div>
       </Card>
-      <Card title="Projects" actions={<button className="secondary small" onClick={() => set({ projects: [...pf.projects, { title: "" }] })}>Add project</button>}>
+      <Card id="step-projects" title="Projects" actions={<button className="secondary small" onClick={() => set({ projects: [...pf.projects, { title: "" }] })}>Add project</button>}>
         {pf.projects.length === 0 && <p className="muted">Show off past work. Images are stored on IPFS.</p>}
         {pf.projects.map((p, i) => (
           <div key={i} className="panel" style={{ background: "var(--paper)" }}>
@@ -145,7 +155,7 @@ function Editor() {
           </div>
         ))}
       </Card>
-      <div className="row panel" style={{ justifyContent: "space-between" }}>
+      <div id="step-publish" className="row panel" style={{ justifyContent: "space-between" }}>
         <span className="muted">Publishing uploads a new version to IPFS and points your wallet at it in one transaction.</span>
         <button disabled={busy} onClick={publish}>
           {busy ? "Publishing…" : "Publish portfolio"}
@@ -157,9 +167,11 @@ function Editor() {
 }
 
 export default function EditProfilePage() {
+  const visitor = useIsVisitor();
   return (
     <>
       <PageHead title="Your portfolio" lead="Stored on IPFS and linked to your wallet on-chain, so nobody can change it but you." />
+      {visitor && <ProfileGuide />}
       <RequireDeployment>
         <Editor />
       </RequireDeployment>

@@ -255,7 +255,7 @@ td.right, th.right { text-align: right; }
 
 /* Responsive */
 @media (max-width: 900px) {
-  .hero, .split { grid-template-columns: 1fr; }
+  .hero, .split { grid-template-columns: minmax(0, 1fr); }
   .roles { grid-template-columns: 1fr; }
   .sticky { position: static; }
   .job-row { grid-template-columns: 1fr; gap: 10px; }
@@ -292,3 +292,111 @@ td.right, th.right { text-align: right; }
 .stats.compact { grid-template-columns: 1fr 1fr; }
 .stats.compact .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .rail-legend { gap: 6px 14px; }
+
+/* ---------- Walkthroughs: steps on one side, a live example on the other ---------- */
+.guide { margin-bottom: 40px; }
+.guide + section { margin-top: 0; }
+.guide-show { margin-bottom: 28px; }
+.guide-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 20px; }
+.guide-head p { margin: 8px 0 0; }
+.guide-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.guide-steps { list-style: none; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.guide-steps li { flex: 1; }
+.guide-steps button { width: 100%; height: 100%; display: grid; grid-template-columns: 28px 1fr; justify-content: start; align-content: center; align-items: start; gap: 12px; padding: 14px 12px; background: none; color: var(--ink); text-align: left; white-space: normal; font-weight: 400; border-radius: var(--r); }
+.guide-steps button:hover:not(:disabled) { background: var(--paper); color: var(--ink); }
+.guide-steps button.active { background: var(--tint); }
+.guide-steps strong { display: block; font-weight: 600; font-size: 1rem; }
+.guide-text { display: block; color: var(--ink-2); margin-top: 3px; line-height: 1.45; }
+.guide-num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 0.8rem; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-2); }
+.active > .guide-num { background: var(--ink); border-color: var(--ink); color: #fff; }
+.done > .guide-num { background: var(--paid); border-color: var(--paid); color: #fff; }
+.guide-stage { display: flex; flex-direction: column; background: var(--paper); border-left: 1px solid var(--line); }
+.guide-scene { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 28px; min-height: 380px; }
+.guide-scene p { max-width: 58ch; }
+.guide-story { margin: 0; color: var(--ink); }
+.guide-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px 12px 28px; border-top: 1px solid var(--line); }
+.guide-scene .contract-row { padding: 10px 0; }
+
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices button { background: var(--surface); border-color: var(--line-2); color: var(--ink-2); padding: 7px 13px; border-radius: 999px; }
+.choices button:hover:not(:disabled) { background: var(--surface); border-color: var(--ink); color: var(--ink); }
+.choices button[aria-pressed="true"], .choices button[aria-pressed="true"]:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+/* Parts of an example that fill in as the steps go by */
+.draft-title { font: 600 1.25rem/1.2 var(--display); }
+.draft-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); color: var(--ink-3); transition: background-color 0.3s ease, border-color 0.3s ease; }
+.draft-line.in { border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.rail-draft { opacity: 0.35; }
+.reveal { opacity: 0.22; transition: opacity 0.35s ease; }
+.reveal.in { opacity: 1; }
+
+/* Jury pool, ballots */
+.pool { display: grid; grid-template-columns: repeat(5, 44px); gap: 12px; justify-content: center; }
+.pool span { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line-2); font-size: 0.78rem; font-weight: 600; transition: background-color 0.35s ease, border-color 0.35s ease, transform 0.35s ease; }
+.pool .you { border: 2px solid var(--ink); }
+.pool .drawn { background: var(--disputed); border-color: var(--disputed); color: #fff; transform: scale(1.12); }
+.case { display: grid; grid-template-columns: 84px 1fr; gap: 6px 12px; margin: 12px 0 0; }
+.case dt { color: var(--ink-3); }
+.case dd { margin: 0; }
+.ballots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ballot { padding: 12px 14px; border-radius: var(--r-sm); background: var(--ink); color: #fff; display: flex; flex-direction: column; gap: 2px; transition: background-color 0.4s ease; }
+.ballot .faint { color: inherit; opacity: 0.8; }
+.ballot.freelancer { background: var(--paid); }
+.ballot.client { background: var(--locked); }
+
+/* Credential */
+.cert { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 24px; border-radius: var(--r); background: var(--surface); border: 1px dashed var(--line-2); min-height: 142px; transition: border-color 0.35s ease; }
+.cert > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cert strong { font: 650 1.5rem/1.15 var(--display); overflow-wrap: anywhere; }
+.cert.signed { border: 1px solid var(--paid); }
+.cert .seal { flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; color: #fff; border: 2px dashed var(--line-2); transition: background-color 0.35s ease, transform 0.35s ease; }
+.cert.signed .seal { background: var(--paid); border: 0; transform: rotate(-10deg); }
+.cert.revoked { border-color: var(--danger); }
+.cert.revoked .seal { background: var(--danger); }
+.cert.revoked strong { text-decoration: line-through; text-decoration-thickness: 2px; }
+.mini-profile { display: flex; flex-direction: column; gap: 14px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.mini-profile .avatar { width: 48px; height: 48px; font-size: 1.2rem; }
+
+/* Progress through a real form */
+.form-progress { margin-bottom: 28px; }
+.form-progress ol { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.form-progress button { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 0 0 6px; background: none; color: var(--ink-2); text-align: left; white-space: normal; font-weight: 400; border-radius: 4px; }
+.form-progress button:hover:not(:disabled) { background: none; color: var(--ink); }
+.form-progress strong { font-weight: 600; }
+.form-progress .bar { height: 6px; border-radius: 3px; background: var(--line-2); margin-bottom: 8px; transition: background-color 0.4s ease; }
+.form-progress .active .bar { background: var(--locked); }
+.form-progress .active button { color: var(--ink); }
+.form-progress .done .bar { background: var(--paid); }
+.split > .form-progress, .split > .examples { grid-column: 1 / -1; margin-bottom: 0; }
+[id^="step-"] { scroll-margin-top: 84px; }
+.examples { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 20px; color: var(--ink-2); }
+
+@media (max-width: 900px) {
+  .guide-body { grid-template-columns: 1fr; }
+  .guide-stage { border-left: 0; border-top: 1px solid var(--line); }
+  .guide-scene { min-height: 0; }
+}
+@media (max-width: 760px) {
+  .guide-head { gap: 12px; }
+  .guide-scene { padding: 20px 16px; }
+  .guide-foot { padding: 10px 16px; }
+  /* Steps become a compact row so the example stays in view when one is tapped */
+  .guide-steps { flex-direction: row; padding: 10px; gap: 6px; }
+  .guide-steps li:has(.active) { flex: 4; }
+  .guide-steps button { grid-template-columns: 28px; justify-content: center; padding: 9px 6px; }
+  .guide-steps button.active { grid-template-columns: 28px 1fr; justify-content: start; padding: 9px 10px; }
+  .guide-steps button:not(.active) > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .guide-steps li { position: relative; }
+  .guide-text { font-size: 0.85rem; }
+  .pool { grid-template-columns: repeat(5, 40px); }
+  .pool span { width: 40px; height: 40px; }
+  .ballot { padding: 10px; }
+  /* Each milestone becomes two lines: the name, then amount, date and remove */
+  .ms-table thead { display: none; }
+  .ms-table tr { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .ms-table tr:last-child { border-bottom: 0; }
+  .ms-table td { padding: 0; border: 0; min-width: 0; }
+  .ms-table td:first-child { grid-column: 1 / -1; }
+  .form-progress .faint { display: none; }
+  .form-progress strong { font-size: 0.82rem; }
+}

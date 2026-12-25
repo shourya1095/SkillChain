@@ -207,9 +207,9 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
   return <span className={`badge ${tone}`}>{children}</span>;
 }
 
-export function Card({ children, title, actions }: { children: ReactNode; title?: ReactNode; actions?: ReactNode }) {
+export function Card({ children, title, actions, id }: { children: ReactNode; title?: ReactNode; actions?: ReactNode; id?: string }) {
   return (
-    <section className="card">
+    <section className="card" id={id}>
       {(title || actions) && (
         <div className="card-head">
           {title && <h2>{title}</h2>}

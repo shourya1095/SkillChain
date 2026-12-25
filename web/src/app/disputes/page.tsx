@@ -5,6 +5,7 @@ import { useAccount, useReadContract, useReadContracts } from "wagmi";
 import { abis, DisputeStatus, useDeployment } from "@/lib/contracts";
 import { fmtTime, fmtUsdc, toUsdc } from "@/lib/format";
 import { useTx } from "@/lib/useTx";
+import { JuryGuide } from "@/components/guides";
 import { Badge, Card, PageHead, RequireDeployment, Status } from "@/components/ui";
 
 function JurorPanel() {
@@ -161,6 +162,7 @@ export default function DisputesPage() {
   return (
     <>
       <PageHead title="Jury" lead="Stake USDC to join the jury pool. When a job is disputed, Chainlink VRF draws its jurors at random from the pool." />
+      <JuryGuide />
       <RequireDeployment>
         <Disputes />
       </RequireDeployment>

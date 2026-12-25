@@ -6,6 +6,8 @@ import { fmtUsdc, short } from "@/lib/format";
 import { PageHead, RequireDeployment, useBalances } from "@/components/ui";
 import { EscrowRail } from "@/components/EscrowRail";
 import { GettingStarted } from "@/components/GettingStarted";
+import { useIsVisitor } from "@/components/Guide";
+import { WorkGuide } from "@/components/guides";
 import { JobTitle } from "@/components/JobTitle";
 
 type Role = "client" | "freelancer";
@@ -156,13 +158,20 @@ function Dashboard() {
 
 export default function JobsPage() {
   const { isConnected } = useAccount();
+  const visitor = useIsVisitor();
   return (
     <>
       <PageHead title="Your work" lead="Every job you're part of, and where the money in each one stands." />
       {isConnected && <GettingStarted />}
+      {visitor && <WorkGuide />}
       <RequireDeployment>
         <Dashboard />
       </RequireDeployment>
+      {isConnected && (
+        <div style={{ marginTop: 56 }}>
+          <WorkGuide />
+        </div>
+      )}
     </>
   );
 }

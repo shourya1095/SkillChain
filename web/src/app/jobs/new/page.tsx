@@ -10,11 +10,38 @@ import { errMsg, fmtUsdc, toUsdc } from "@/lib/format";
 import { uploadJson } from "@/lib/ipfs";
 import { preflight, WALLET_HINT, withSlowHint } from "@/lib/preflight";
 import { Card, Notice, PageHead, RequireDeployment } from "@/components/ui";
+import { FormProgress, useIsVisitor } from "@/components/Guide";
+import { PostJobGuide } from "@/components/guides";
 import { EscrowRail } from "@/components/EscrowRail";
 
 type Row = { title: string; amount: string; due: string };
 
 const inDays = (d: number) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+
+// Totals stay under the 1,000 test USDC the faucet gives out.
+const EXAMPLES: { label: string; title: string; description: string; skills: string; rows: [string, string][] }[] = [
+  {
+    label: "Website",
+    title: "Website for a coffee shop",
+    description: "A five-page website with a menu the owner can edit.\n\nDone when: every page works on phones, the menu can be changed without a developer, and the site is live on our domain.",
+    skills: "Web design, React",
+    rows: [["Page designs", "150"], ["Working website", "400"], ["Launch on our domain", "150"]],
+  },
+  {
+    label: "Logo",
+    title: "Logo for a cycling club",
+    description: "A logo that works on jerseys, stickers and social media.\n\nDone when: we have the final logo as SVG and PNG, in colour and in one colour.",
+    skills: "Branding, Illustration",
+    rows: [["Three first ideas", "80"], ["Final logo files", "170"]],
+  },
+  {
+    label: "Articles",
+    title: "Four articles for a finance blog",
+    description: "Four articles of about 1,000 words each, on topics we agree together.\n\nDone when: each article is original, fact-checked with sources, and edited once after our notes.",
+    skills: "Writing, Research",
+    rows: [["Outlines for all four", "60"], ["Articles one and two", "170"], ["Articles three and four", "170"]],
+  },
+];
 
 function NewJobForm() {
   const router = useRouter();
@@ -32,6 +59,8 @@ function NewJobForm() {
   const [rows, setRows] = useState<Row[]>([{ title: "First delivery", amount: "100", due: inDays(7) }]);
   const [status, setStatus] = useState<{ kind: "info" | "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Examples are offered until something is typed, so they never overwrite real work.
+  const [touched, setTouched] = useState(false);
   // Progress through the three things "Fund and post job" does: 0 not started, 1..3 working on that step, 4 done.
   const [step, setStep] = useState(0);
   const [failedAt, setFailedAt] = useState(0);
@@ -40,7 +69,16 @@ function NewJobForm() {
   const fee = useReadContract({ address: d.SkillEscrow, abi: abis.escrow, functionName: "feeBps" });
   const total = rows.reduce((s, r) => s + toUsdc(r.amount || "0"), 0n);
 
-  const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (i === j ? { ...r, ...patch } : r)));
+  const setRow = (i: number, patch: Partial<Row>) => {
+    setTouched(true);
+    setRows(rows.map((r, j) => (i === j ? { ...r, ...patch } : r)));
+  };
+  const applyExample = (ex: (typeof EXAMPLES)[number]) => {
+    setTitle(ex.title);
+    setDescription(ex.description);
+    setSkills(ex.skills);
+    setRows(ex.rows.map(([title, amount], i) => ({ title, amount, due: inDays(7 * (i + 1)) })));
+  };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -114,25 +152,44 @@ function NewJobForm() {
 
   return (
     <form onSubmit={submit} className="split">
+      <FormProgress
+        steps={[
+          { label: "Describe the work", hint: "Title and what counts as done", done: !!title.trim() && !!description.trim(), target: "step-job" },
+          { label: "Add your freelancer", hint: "Their wallet address", done: isAddress(freelancer) && freelancer.toLowerCase() !== address?.toLowerCase(), target: "step-freelancer" },
+          { label: "Set the milestones", hint: "What, how much and by when", done: !!title.trim() && rows.every((r) => r.title.trim() && Number(r.amount) > 0 && r.due), target: "step-milestones" },
+          { label: "Lock the budget", hint: "Confirm in your wallet", done: step === 4, target: "step-fund" },
+        ]}
+      />
+      {!touched && (
+        <div className="examples">
+          <span>Start from an example:</span>
+          {EXAMPLES.map((ex) => (
+            <button key={ex.label} type="button" className="secondary small" onClick={() => applyExample(ex)}>
+              {ex.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div>
-        <Card title="The job">
+        <Card title="The job" id="step-job">
           <div className="stack">
             <label>
               Title
-              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Landing page for a coffee shop" />
+              <input value={title} onChange={(e) => { setTouched(true); setTitle(e.target.value); }} placeholder="Landing page for a coffee shop" />
             </label>
             <label>
               Description
               <span className="hint">What needs doing, and what counts as done. Jurors read this if there&apos;s a dispute.</span>
-              <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+              <textarea value={description} onChange={(e) => { setTouched(true); setDescription(e.target.value); }} />
             </label>
             <label>
               Skills
               <span className="hint">Comma separated</span>
-              <input value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="React, Figma" />
+              <input value={skills} onChange={(e) => { setTouched(true); setSkills(e.target.value); }} placeholder="React, Figma" />
             </label>
-            <label>
+            <label id="step-freelancer">
               Freelancer wallet address
+              <span className="hint">Ask them for it. Payments go straight to this address.</span>
               <input value={freelancer} onChange={(e) => setFreelancer(e.target.value.trim())} placeholder="0x…" className="mono" />
             </label>
             <label>
@@ -143,14 +200,15 @@ function NewJobForm() {
           </div>
         </Card>
         <Card
+          id="step-milestones"
           title="Milestones"
           actions={
-            <button type="button" className="secondary small" onClick={() => setRows([...rows, { title: "", amount: "", due: inDays(7 * (rows.length + 1)) }])} disabled={rows.length >= 20}>
+            <button type="button" className="secondary small" onClick={() => { setTouched(true); setRows([...rows, { title: "", amount: "", due: inDays(7 * (rows.length + 1)) }]); }} disabled={rows.length >= 20}>
               Add milestone
             </button>
           }
         >
-          <table>
+          <table className="ms-table">
             <thead>
               <tr>
                 <th>What&apos;s delivered</th>
@@ -173,7 +231,7 @@ function NewJobForm() {
                   </td>
                   <td>
                     {rows.length > 1 && (
-                      <button type="button" className="ghost small" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove milestone ${i + 1}`}>
+                      <button type="button" className="ghost small" onClick={() => { setTouched(true); setRows(rows.filter((_, j) => j !== i)); }} aria-label={`Remove milestone ${i + 1}`}>
                         ×
                       </button>
                     )}
@@ -185,7 +243,7 @@ function NewJobForm() {
         </Card>
       </div>
 
-      <aside className="sticky">
+      <aside className="sticky" id="step-fund">
         <div className="contract">
           <div className="contract-total">
             <div>
@@ -227,9 +285,11 @@ function NewJobForm() {
 }
 
 export default function NewJobPage() {
+  const visitor = useIsVisitor();
   return (
     <>
       <PageHead title="Post a job" lead="Agree the scope with your freelancer first, then lock the payment for each milestone here." />
+      {visitor && <PostJobGuide />}
       <RequireDeployment>
         <NewJobForm />
       </RequireDeployment>
