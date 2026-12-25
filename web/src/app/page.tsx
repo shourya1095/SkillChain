@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { ChainBackground } from "@/components/ChainBackground";
 import { EscrowRail, RailLegend, statusLabel } from "@/components/EscrowRail";
 import { GettingStarted } from "@/components/GettingStarted";
 
@@ -18,8 +19,9 @@ export default function Home() {
   const paid = sample.filter((m) => m.status === 2).reduce((s, m) => s + m.amount, 0n);
   return (
     <>
+      <ChainBackground />
       <section className="hero">
-        <div>
+        <div className="calm">
           <h1>Get paid for every milestone you deliver.</h1>
           <p className="lead">
             Clients lock USDC in escrow before work starts. You get paid when they approve, or automatically if they go
@@ -61,7 +63,7 @@ export default function Home() {
 
       <GettingStarted />
 
-      <section className="roles">
+      <section className="roles calm">
         <div className="role client">
           <h3>Hiring</h3>
           <p>Split the work into milestones and fund them in one transaction.</p>

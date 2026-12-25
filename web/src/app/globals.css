@@ -161,6 +161,15 @@ td.right, th.right { text-align: right; }
 .role ul { padding-left: 18px; margin: 0; color: var(--ink-2); }
 .role li { margin-bottom: 6px; }
 
+/* Home backdrop: job blocks on a chain. ".calm" lays soft paper behind text so it stays readable. */
+.chain-bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.chain-bg-toggle { position: fixed; left: 16px; bottom: 16px; z-index: 10; width: 40px; height: 40px; padding: 0; border-radius: 50%; }
+.calm { position: relative; isolation: isolate; }
+.calm::before { content: ""; position: absolute; inset: -28px; z-index: -1; background: var(--paper); opacity: 0.95; filter: blur(22px); pointer-events: none; }
+/* No free margin at these widths: sit above the headline instead of floating over content. */
+@media (max-width: 1200px) { .chain-bg-toggle { position: absolute; left: auto; bottom: auto; right: 16px; margin-top: -14px; } }
+@media (prefers-reduced-motion: reduce) { .chain-bg-toggle { display: none; } }
+
 /* Sequences (only for things that really are steps) */
 .steps { list-style: none; padding: 0; margin: 0; counter-reset: s; }
 .steps li { counter-increment: s; position: relative; padding: 0 0 18px 40px; }
