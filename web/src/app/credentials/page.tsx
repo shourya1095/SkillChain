@@ -8,16 +8,20 @@ import { Badge, Card, ConnectBar, CopyButton, Notice, PageHead, RequireDeploymen
 import { Certificate, useCredentials } from "@/components/Credentials";
 import { CredentialGuide } from "@/components/guides";
 
+const isMissing = (e: Error | null) => /not found/i.test(e?.message ?? "");
+
 /** Anyone can check a credential, so this works without a wallet. */
 function Verify() {
   const { deployment } = useDeployment();
   const d = deployment!;
   const [input, setInput] = useState("");
   const [id, setId] = useState<bigint | null>(null);
-  const read = { address: d.SkillChain, abi: abis.skillChain, args: [id ?? 0n], query: { enabled: id !== null } } as const;
-  const valid = useReadContract({ ...read, functionName: "verifyCredential" });
-  const cred = useReadContract({ ...read, functionName: "getCredential" });
-  const missing = cred.isError && /not found/i.test(cred.error.message);
+  const read = { address: d.SkillChain, abi: abis.skillChain, args: [id ?? 0n] } as const;
+  // A missing credential is a final answer, so only network trouble is worth retrying.
+  const query = { enabled: id !== null, retry: (count: number, e: Error) => count < 3 && !isMissing(e) };
+  const valid = useReadContract({ ...read, functionName: "verifyCredential", query });
+  const cred = useReadContract({ ...read, functionName: "getCredential", query });
+  const missing = isMissing(cred.error);
   return (
     <div className="verify">
       <form
