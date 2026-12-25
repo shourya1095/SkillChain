@@ -1,9 +1,8 @@
 "use client";
-import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount, useChains, useSwitchChain } from "wagmi";
 import { getDeployment, useDeployment } from "@/lib/contracts";
 import { FAUCET_URL } from "@/lib/preflight";
-import { FaucetButton, useBalances } from "./ui";
+import { FaucetButton, WalletButton, useBalances } from "./ui";
 
 /** Four things a new tester needs before anything works. Hides itself once they're all done. */
 export function GettingStarted({ always = false }: { always?: boolean }) {
@@ -15,7 +14,7 @@ export function GettingStarted({ always = false }: { always?: boolean }) {
   const target = chains.find((c) => getDeployment(c.id));
 
   const steps = [
-    { done: isConnected, label: "Connect your wallet", detail: "MetaMask, Coinbase Wallet or any browser wallet.", action: !isConnected && <ConnectButton label="Connect" /> },
+    { done: isConnected, label: "Connect your wallet", detail: "MetaMask, Coinbase Wallet or any browser wallet.", action: !isConnected && <WalletButton label="Connect" className="small" /> },
     {
       done: isConnected && !!deployment,
       label: `Switch to ${target?.name || "Polygon Amoy"}`,

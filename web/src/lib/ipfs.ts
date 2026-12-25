@@ -60,9 +60,12 @@ export async function fetchJson<T>(uri: string | undefined | null): Promise<T | 
 }
 
 export type JobMeta = { title: string; description: string; skills?: string[] };
+export type AccountRole = "client" | "freelancer" | "juror";
 export type Portfolio = {
   version: 1;
   name: string;
+  /** Account type, chosen at sign-up. Portfolios published before accounts existed have none. */
+  role?: AccountRole;
   headline?: string;
   bio?: string;
   avatar?: string;

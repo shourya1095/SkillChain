@@ -3,37 +3,41 @@ import { useState } from "react";
 import { isAddress, type Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { abis, useDeployment } from "@/lib/contracts";
-import { fmtTime, short } from "@/lib/format";
 import { useTx } from "@/lib/useTx";
-import { Badge, Card, Notice, PageHead, RequireDeployment, Status } from "@/components/ui";
-import { CredentialList } from "@/components/Credentials";
+import { Badge, Card, CopyButton, Notice, PageHead, Status } from "@/components/ui";
+import { Certificate, useCredentials } from "@/components/Credentials";
+import { CredentialGuide } from "@/components/guides";
 
+const isMissing = (e: Error | null) => /not found/i.test(e?.message ?? "");
+
+/** Looks up any credential, whoever holds it. */
 function Verify() {
   const { deployment } = useDeployment();
   const d = deployment!;
   const [input, setInput] = useState("");
   const [id, setId] = useState<bigint | null>(null);
-  const valid = useReadContract({ address: d.SkillChain, abi: abis.skillChain, functionName: "verifyCredential", args: [id ?? 0n], query: { enabled: id !== null } });
-  const cred = useReadContract({ address: d.SkillChain, abi: abis.skillChain, functionName: "getCredential", args: [id ?? 0n], query: { enabled: id !== null } });
+  const read = { address: d.SkillChain, abi: abis.skillChain, args: [id ?? 0n] } as const;
+  // A missing credential is a final answer, so only network trouble is worth retrying.
+  const query = { enabled: id !== null, retry: (count: number, e: Error) => count < 3 && !isMissing(e) };
+  const valid = useReadContract({ ...read, functionName: "verifyCredential", query });
+  const cred = useReadContract({ ...read, functionName: "getCredential", query });
+  const missing = isMissing(cred.error);
   return (
-    <Card title="Verify a credential">
-      <div className="row">
-        <input style={{ width: 200 }} placeholder="Credential ID" value={input} onChange={(e) => setInput(e.target.value.replace(/\D/g, ""))} />
-        <button disabled={!input} onClick={() => setId(BigInt(input))}>
-          Verify
-        </button>
+    <div className="verify">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (input) setId(BigInt(input));
+        }}
+      >
+        <input inputMode="numeric" aria-label="Credential ID" placeholder="Credential ID, for example 12" value={input} onChange={(e) => setInput(e.target.value.replace(/\D/g, ""))} />
+        <button disabled={!input || cred.isFetching}>{cred.isFetching ? "Checking…" : "Check"}</button>
+      </form>
+      <div aria-live="polite">
+        {id !== null && cred.isError && <Notice kind="error">{missing ? `There is no credential #${id}.` : "Couldn't reach the network to check this. Try again in a moment."}</Notice>}
+        {id !== null && cred.data && <Certificate cred={cred.data} valid={valid.data} showHolder />}
       </div>
-      {id !== null && cred.isError && <Notice kind="error">No credential #{String(id)}.</Notice>}
-      {id !== null && cred.data && (
-        <Notice kind={valid.data ? "ok" : "error"}>
-          <strong>
-            #{String(id)} {cred.data.skill}: {valid.data ? "valid" : cred.data.revoked ? "revoked" : "issuer no longer approved"}
-          </strong>
-          <br />
-          Held by <span className="mono">{short(cred.data.holder)}</span>, issued by <span className="mono">{short(cred.data.issuer)}</span> on {fmtTime(cred.data.issuedAt)}.
-        </Notice>
-      )}
-    </Card>
+    </div>
   );
 }
 
@@ -48,7 +52,7 @@ function Issue() {
     <Card title="Issue a credential" actions={<Badge tone="paid">Approved issuer</Badge>}>
       <div className="stack">
         <label>
-          Holder address
+          Holder&apos;s wallet address
           <input className="mono" value={holder} onChange={(e) => setHolder(e.target.value.trim())} placeholder="0x…" />
         </label>
         <label>
@@ -56,13 +60,14 @@ function Issue() {
           <input value={skill} onChange={(e) => setSkill(e.target.value)} placeholder="Solidity" />
         </label>
         <label>
-          Certificate link (optional, e.g. ipfs://…)
+          Certificate link
+          <span className="hint">Optional, for example ipfs://…</span>
           <input value={uri} onChange={(e) => setUri(e.target.value)} />
         </label>
         <div>
           <button
-            disabled={busy || !isAddress(holder) || !skill}
-            onClick={() => run([{ label: "Issue", args: { address: d.SkillChain, abi: abis.skillChain, functionName: "issueCredential", args: [holder as Address, skill, uri] } }], "Credential issued.")}
+            disabled={busy || !isAddress(holder) || !skill.trim()}
+            onClick={() => run([{ label: "Issue", args: { address: d.SkillChain, abi: abis.skillChain, functionName: "issueCredential", args: [holder as Address, skill.trim(), uri] } }], "Credential issued.")}
           >
             Issue credential
           </button>
@@ -73,24 +78,66 @@ function Issue() {
   );
 }
 
-function Credentials() {
-  const { address } = useAccount();
+function Mine({ address }: { address: Address }) {
   const { deployment } = useDeployment();
   const d = deployment!;
-  const isIssuer = useReadContract({ address: d.SkillChain, abi: abis.skillChain, functionName: "isIssuer", args: [address!] });
+  const isIssuer = useReadContract({ address: d.SkillChain, abi: abis.skillChain, functionName: "isIssuer", args: [address] });
+  const { rows, loading } = useCredentials(address);
   const { run, status } = useTx();
   return (
-    <>
-      <Verify />
-      {isIssuer.data && <Issue />}
-      <Card title="Your credentials">
-        <CredentialList
-          holder={address!}
-          revoker={address}
-          onRevoke={(id) => run([{ label: "Revoke", args: { address: d.SkillChain, abi: abis.skillChain, functionName: "revokeCredential", args: [id] } }], "Revoked.")}
-        />
+    <div className="split">
+      <div>
+        <h2 style={{ marginBottom: 16 }}>Your credentials</h2>
+        {loading ? (
+          <p className="faint">Loading…</p>
+        ) : rows.length ? (
+          <div className="stack">
+            {rows.map(({ id, cred, valid }) =>
+              cred ? (
+                <Certificate
+                  key={String(id)}
+                  cred={cred}
+                  valid={valid}
+                  onRevoke={
+                    !cred.revoked && cred.issuer === address
+                      ? () => run([{ label: "Revoke", args: { address: d.SkillChain, abi: abis.skillChain, functionName: "revokeCredential", args: [id] } }], "Revoked.")
+                      : undefined
+                  }
+                />
+              ) : null
+            )}
+          </div>
+        ) : (
+          <div className="empty">
+            <h3>No credentials yet</h3>
+            <p className="muted" style={{ marginBottom: 0 }}>Once an approved issuer signs one for you, it appears here and on your public profile.</p>
+          </div>
+        )}
         <Status status={status} />
-      </Card>
+        {isIssuer.data && (
+          <div style={{ marginTop: 32 }}>
+            <Issue />
+          </div>
+        )}
+      </div>
+      <aside className="panel">
+        <h3>Get a new credential</h3>
+        <p className="muted" style={{ marginTop: 8 }}>Send an approved issuer proof of your skill and this address.</p>
+        <p className="mono address-box">{address}</p>
+        <CopyButton text={address} label="Copy address" />
+      </aside>
+    </div>
+  );
+}
+
+function Credentials() {
+  const { address } = useAccount();
+  return (
+    <>
+      <Mine address={address!} />
+      <div style={{ marginTop: 56 }}>
+        <CredentialGuide />
+      </div>
     </>
   );
 }
@@ -98,10 +145,10 @@ function Credentials() {
 export default function CredentialsPage() {
   return (
     <>
-      <PageHead title="Credentials" lead="Skill credentials issued on-chain by approved issuers. They show on each freelancer's profile." />
-      <RequireDeployment>
-        <Credentials />
-      </RequireDeployment>
+      <PageHead title="Credentials" lead="Skill certificates signed by approved issuers. Check anyone's by its ID.">
+        <Verify />
+      </PageHead>
+      <Credentials />
     </>
   );
 }

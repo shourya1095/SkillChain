@@ -8,7 +8,7 @@ import { abis, MilestoneStatus, useDeployment, type Deployment } from "@/lib/con
 import { fmtTime, fmtUsdc, sameAddr, short } from "@/lib/format";
 import { ipfsUrl, uploadFile } from "@/lib/ipfs";
 import { useTx } from "@/lib/useTx";
-import { Badge, Notice, RequireDeployment, Status } from "@/components/ui";
+import { BackLink, Badge, Notice, Status } from "@/components/ui";
 import { EscrowRail, RailLegend, statusLabel, statusTone } from "@/components/EscrowRail";
 import { useJobMeta } from "@/components/JobTitle";
 
@@ -180,9 +180,8 @@ function JobView({ id }: { id: bigint }) {
   return (
     <>
       <div className="page-head">
-        <Link href="/jobs" className="faint">Your work</Link>
+        <BackLink />
         <h1 style={{ marginTop: 6 }}>{meta.data?.title || `Job #${id}`}</h1>
-        {meta.data?.description && <p className="lead">{meta.data.description}</p>}
         {meta.data?.skills?.length ? (
           <div className="chips" style={{ marginTop: 12 }}>
             {meta.data.skills.map((s) => (
@@ -194,6 +193,12 @@ function JobView({ id }: { id: bigint }) {
 
       <div className="split">
         <div>
+          {meta.data?.description && (
+            <section style={{ marginBottom: 36 }}>
+              <h2 style={{ marginBottom: 12 }}>About this job</h2>
+              <p style={{ whiteSpace: "pre-wrap" }}>{meta.data.description}</p>
+            </section>
+          )}
           <div className="panel-head">
             <h2>Milestones</h2>
           </div>
@@ -243,9 +248,5 @@ function JobView({ id }: { id: bigint }) {
 
 export default function JobPage() {
   const { id } = useParams<{ id: string }>();
-  return (
-    <RequireDeployment>
-      <JobView id={BigInt(id)} />
-    </RequireDeployment>
-  );
+  return <JobView id={BigInt(id)} />;
 }
